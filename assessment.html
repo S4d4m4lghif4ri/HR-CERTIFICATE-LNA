@@ -1,0 +1,364 @@
+<div id="page-assessment" class="page-content hidden">
+  <div class="breadcrumb"><span>HR System</span><span class="breadcrumb-sep">›</span><span class="breadcrumb-current">Penilaian Assessment</span></div>
+
+  <div class="section-header">
+    <div>
+      <div class="section-title">Penilaian Assessment</div>
+      <div class="section-subtitle">Data hasil assessment kompetensi seluruh karyawan</div>
+    </div>
+    <button class="btn btn-ghost btn-sm" onclick="refreshAssessment()">
+      <span id="assessRefreshIcon">↻</span> Refresh
+    </button>
+  </div>
+
+  <!-- Summary Stats -->
+  <div class="stats-grid" id="assessStatsRow">
+    <div class="stat-card blue">
+      <div class="stat-icon">👥</div>
+      <div><div class="stat-value" id="aStatTotal">—</div><div class="stat-label">Total Peserta</div></div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-icon">✓</div>
+      <div><div class="stat-value" id="aStatKompeten">—</div><div class="stat-label">Kompeten</div></div>
+    </div>
+    <div class="stat-card amber">
+      <div class="stat-icon">📝</div>
+      <div><div class="stat-value" id="aStatCukup">—</div><div class="stat-label" id="aLabelCukup">Cukup Kompeten</div></div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-icon">✕</div>
+      <div><div class="stat-value" id="aStatBelum">—</div><div class="stat-label" id="aLabelBelum">Belum Kompeten</div></div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div style="display:flex;gap:2px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--radius-md);padding:4px;margin-bottom:18px;overflow-x:auto;flex-wrap:nowrap;">
+    <button class="assess-tab active" data-tab="assesment1"     onclick="switchAssessTab(this,'assesment1')">📋 Assessment 1</button>
+    <button class="assess-tab"        data-tab="assesment2"     onclick="switchAssessTab(this,'assesment2')">📋 Assessment 2</button>
+    <button class="assess-tab"        data-tab="assesment3"     onclick="switchAssessTab(this,'assesment3')">📋 Assessment Internal 3</button>
+    <button class="assess-tab"        data-tab="ujiKompetensi"  onclick="switchAssessTab(this,'ujiKompetensi')">🏆 Uji Kompetensi</button>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <div class="toolbar-search">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="assessSearch" placeholder="Cari nama, NID, bidang, judul..." oninput="filterAssessment()"/>
+    </div>
+    <select class="filter-select" id="assessFilterBidang"     onchange="filterAssessment()"><option value="">Semua Bidang</option></select>
+    <select class="filter-select" id="assessFilterKeterangan" onchange="filterAssessment()">
+      <option value="">Semua Status</option>
+      <option value="KOMPETEN">KOMPETEN</option>
+      <option value="CUKUP KOMPETEN">CUKUP KOMPETEN</option>
+      <option value="BELUM KOMPETEN">BELUM KOMPETEN</option>
+      <option value="TIDAK KOMPETEN">TIDAK KOMPETEN</option>
+    </select>
+    <div class="toolbar-right">
+      <span id="assessCountLabel" style="font-size:12px;color:var(--text-muted);white-space:nowrap;"></span>
+    </div>
+  </div>
+
+  <!-- Loading state -->
+  <div id="assessLoadingState" style="display:flex;align-items:center;justify-content:center;padding:64px;background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius-md);">
+    <div style="text-align:center;">
+      <div class="spinner" style="margin:0 auto 14px;"></div>
+      <div style="font-size:13px;color:var(--text-muted);">Memuat data assessment...</div>
+    </div>
+  </div>
+
+  <!-- Standard Assessment Table (Assessment 1/2/3) -->
+  <div id="assessStdTable" style="display:none;">
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:36px;text-align:center;">No</th>
+            <th style="white-space:nowrap;">Tanggal</th>
+            <th>NID</th>
+            <th onclick="sortAssessTable('nama')"   style="cursor:pointer;min-width:160px;">Nama ↕</th>
+            <th onclick="sortAssessTable('fungsi')" style="cursor:pointer;min-width:130px;">Fungsi / Jabatan ↕</th>
+            <th onclick="sortAssessTable('bidang')" style="cursor:pointer;">Bidang ↕</th>
+            <th style="max-width:180px;min-width:130px;">Judul Materi</th>
+            <th colspan="6" style="text-align:center;background:rgba(100,119,245,.07);border-left:2px solid rgba(100,119,245,.4);">ASSESOR 1</th>
+            <th colspan="6" style="text-align:center;background:rgba(52,210,123,.07);border-left:2px solid rgba(52,210,123,.4);">ASSESOR 2</th>
+            <th onclick="sortAssessTable('nilai')"      style="cursor:pointer;text-align:center;">Nilai ↕</th>
+            <th onclick="sortAssessTable('keterangan')" style="cursor:pointer;text-align:center;min-width:130px;">Status ↕</th>
+          </tr>
+          <tr>
+            <th colspan="7" style="background:var(--bg-elevated);padding:6px 16px;font-size:10px;color:var(--text-muted);">← Data Peserta</th>
+            <th style="background:rgba(100,119,245,.05);font-size:9.5px;text-align:center;padding:6px 8px;white-space:normal;max-width:65px;border-left:2px solid rgba(100,119,245,.3);">Konseptual</th>
+            <th style="background:rgba(100,119,245,.05);font-size:9.5px;text-align:center;padding:6px 8px;white-space:normal;max-width:65px;">Regulasi</th>
+            <th style="background:rgba(100,119,245,.05);font-size:9.5px;text-align:center;padding:6px 8px;white-space:normal;max-width:65px;">Proses Bisnis</th>
+            <th style="background:rgba(100,119,245,.05);font-size:9.5px;text-align:center;padding:6px 8px;white-space:normal;max-width:65px;">SOP/IK</th>
+            <th style="background:rgba(100,119,245,.05);font-size:9.5px;text-align:center;padding:6px 8px;white-space:normal;max-width:65px;">K3 &amp; Ling.</th>
+            <th style="background:rgba(100,119,245,.1);font-size:9.5px;text-align:center;padding:6px 8px;font-weight:700;">Rata²</th>
+            <th style="background:rgba(52,210,123,.05);font-size:9.5px;text-align:center;padding:6px 8px;white-space:normal;max-width:65px;border-left:2px solid rgba(52,210,123,.3);">Konseptual</th>
+            <th style="background:rgba(52,210,123,.05);font-size:9.5px;text-align:center;padding:6px 8px;white-space:normal;max-width:65px;">Regulasi</th>
+            <th style="background:rgba(52,210,123,.05);font-size:9.5px;text-align:center;padding:6px 8px;white-space:normal;max-width:65px;">Proses Bisnis</th>
+            <th style="background:rgba(52,210,123,.05);font-size:9.5px;text-align:center;padding:6px 8px;white-space:normal;max-width:65px;">SOP/IK</th>
+            <th style="background:rgba(52,210,123,.05);font-size:9.5px;text-align:center;padding:6px 8px;white-space:normal;max-width:65px;">K3 &amp; Ling.</th>
+            <th style="background:rgba(52,210,123,.1);font-size:9.5px;text-align:center;padding:6px 8px;font-weight:700;">Rata²</th>
+            <th colspan="2" style="background:var(--bg-elevated);padding:6px 16px;font-size:10px;color:var(--text-muted);">Hasil →</th>
+          </tr>
+        </thead>
+        <tbody id="assessStdBody">
+          <tr><td colspan="21" style="text-align:center;padding:40px;color:var(--text-muted);">—</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Uji Kompetensi Table -->
+  <div id="assessUkTable" style="display:none;">
+    <div class="table-wrapper">
+      <table>
+        <thead><tr>
+          <th style="width:36px;text-align:center;">No</th>
+          <th onclick="sortAssessTable('nama')"    style="cursor:pointer;min-width:180px;">Nama Lengkap ↕</th>
+          <th onclick="sortAssessTable('jabatan')" style="cursor:pointer;">Jabatan Unit ↕</th>
+          <th onclick="sortAssessTable('bidang')"  style="cursor:pointer;">Bidang ↕</th>
+          <th onclick="sortAssessTable('nilai')"   style="cursor:pointer;text-align:center;">Nilai ↕</th>
+          <th style="text-align:center;min-width:140px;">Score</th>
+          <th onclick="sortAssessTable('keterangan')" style="cursor:pointer;text-align:center;">Status ↕</th>
+        </tr></thead>
+        <tbody id="assessUkBody">
+          <tr><td colspan="7" style="text-align:center;padding:40px;color:var(--text-muted);">—</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ── Assessment Module ───────────────────────────────────────── */
+const ASSESS = {
+  currentTab: 'assesment1',
+  cache:      {},
+  filtered:   [],
+  stats:      null,
+  sortState:  { col:'no', asc:true }
+};
+
+function loadAssessment() {
+  if (!ASSESS.stats) loadAssessmentStats();
+  loadAssessTab(ASSESS.currentTab);
+}
+
+function refreshAssessment() {
+  ASSESS.cache = {}; ASSESS.stats = null;
+  const icon = document.getElementById('assessRefreshIcon');
+  icon.style.animation = 'spin .6s linear infinite';
+  setTimeout(() => icon.style.animation='', 1400);
+  loadAssessment();
+}
+
+/* Stats cards */
+function loadAssessmentStats() {
+  google.script.run
+    .withSuccessHandler(res => {
+      if(res.error) return;
+      ASSESS.stats = res.stats;
+      updateAssessStatCards(ASSESS.currentTab);
+    })
+    .withFailureHandler(() => {})
+    .getAssessmentStats();
+}
+
+function updateAssessStatCards(tab) {
+  const s = ASSESS.stats && ASSESS.stats[tab];
+  if (!s || s.error) {
+    ['aStatTotal','aStatKompeten','aStatCukup','aStatBelum'].forEach(id => document.getElementById(id).textContent = '—');
+    return;
+  }
+  if (tab === 'ujiKompetensi') {
+    animateCounter(document.getElementById('aStatTotal'),    s.total||0);
+    animateCounter(document.getElementById('aStatKompeten'), s.kompeten||0);
+    animateCounter(document.getElementById('aStatCukup'),    0);
+    animateCounter(document.getElementById('aStatBelum'),    s.tidakKompeten||0);
+    document.getElementById('aLabelCukup').textContent = '—';
+    document.getElementById('aLabelBelum').textContent = 'Tidak Kompeten';
+  } else {
+    animateCounter(document.getElementById('aStatTotal'),    s.total||0);
+    animateCounter(document.getElementById('aStatKompeten'), s.kompeten||0);
+    animateCounter(document.getElementById('aStatCukup'),    s.cukupKompeten||0);
+    animateCounter(document.getElementById('aStatBelum'),    s.belumKompeten||0);
+    document.getElementById('aLabelCukup').textContent = 'Cukup Kompeten';
+    document.getElementById('aLabelBelum').textContent = 'Belum Kompeten';
+  }
+}
+
+/* Tab switch */
+function switchAssessTab(btn, tab) {
+  ASSESS.currentTab = tab;
+  ASSESS.sortState  = { col:'no', asc:true };
+  document.querySelectorAll('.assess-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('assessSearch').value            = '';
+  document.getElementById('assessFilterBidang').value      = '';
+  document.getElementById('assessFilterKeterangan').value  = '';
+  updateAssessStatCards(tab);
+  loadAssessTab(tab);
+}
+
+/* Load tab data */
+function loadAssessTab(tab) {
+  if (ASSESS.cache[tab]) { populateAssessFilters(tab); filterAssessment(); return; }
+
+  document.getElementById('assessLoadingState').style.display = '';
+  document.getElementById('assessStdTable').style.display     = 'none';
+  document.getElementById('assessUkTable').style.display      = 'none';
+
+  const handler = res => {
+    hideAssessLoading();
+    if (res.error) { showToast(res.error, 'error'); return; }
+    ASSESS.cache[tab] = res.data;
+    populateAssessFilters(tab);
+    filterAssessment();
+  };
+  const errHandler = err => { hideAssessLoading(); showToast(err.message,'error'); };
+
+  if (tab === 'ujiKompetensi') {
+    google.script.run.withSuccessHandler(handler).withFailureHandler(errHandler).getUjiKompetensiData();
+  } else {
+    google.script.run.withSuccessHandler(handler).withFailureHandler(errHandler).getAssessmentData(tab);
+  }
+}
+
+function hideAssessLoading() {
+  document.getElementById('assessLoadingState').style.display = 'none';
+  const tab = ASSESS.currentTab;
+  document.getElementById('assessStdTable').style.display = tab !== 'ujiKompetensi' ? '' : 'none';
+  document.getElementById('assessUkTable').style.display  = tab === 'ujiKompetensi' ? '' : 'none';
+}
+
+/* Filter helpers */
+function populateAssessFilters(tab) {
+  const data    = ASSESS.cache[tab]||[];
+  const bidangs = [...new Set(data.map(r=>r.bidang).filter(Boolean))].sort();
+  const sel     = document.getElementById('assessFilterBidang');
+  const cur     = sel.value;
+  sel.innerHTML = '<option value="">Semua Bidang</option>' + bidangs.map(b=>`<option>${esc(b)}</option>`).join('');
+  if (cur) sel.value = cur;
+}
+
+function filterAssessment() {
+  const tab    = ASSESS.currentTab;
+  const data   = ASSESS.cache[tab]||[];
+  const search = document.getElementById('assessSearch').value.toLowerCase();
+  const bidang = document.getElementById('assessFilterBidang').value;
+  const ket    = document.getElementById('assessFilterKeterangan').value;
+
+  ASSESS.filtered = data.filter(r => {
+    const fields = tab==='ujiKompetensi'
+      ? [r.nama, r.jabatan, r.bidang]
+      : [r.nama, r.nid, r.bidang, r.fungsi, r.judul];
+    return (!search || fields.some(v=>v&&v.toLowerCase().includes(search)))
+        && (!bidang || r.bidang===bidang)
+        && (!ket    || r.keterangan===ket);
+  });
+
+  ASSESS.filtered = sortTable(ASSESS.filtered, ASSESS.sortState.col, ASSESS.sortState.asc);
+  document.getElementById('assessCountLabel').textContent = `${ASSESS.filtered.length} dari ${data.length} peserta`;
+
+  if (tab === 'ujiKompetensi') renderUkTable(ASSESS.filtered);
+  else                          renderStdTable(ASSESS.filtered);
+}
+
+function sortAssessTable(col) {
+  ASSESS.sortState.asc = ASSESS.sortState.col===col ? !ASSESS.sortState.asc : true;
+  ASSESS.sortState.col = col;
+  filterAssessment();
+}
+
+/* Render Standard Assessment */
+function renderStdTable(data) {
+  const tbody = document.getElementById('assessStdBody');
+  if (!data.length) {
+    tbody.innerHTML = `<tr><td colspan="21"><div class="empty-state">
+      <div class="empty-state-icon">📊</div>
+      <div class="empty-state-title">Tidak ada data</div>
+      <div class="empty-state-text">Coba ubah filter atau periksa nama sheet di spreadsheet.</div>
+    </div></td></tr>`; return;
+  }
+  tbody.innerHTML = data.map((r, i) => {
+    const nc = v => v>=3?'var(--green-text)':v>=2?'var(--text-secondary)':'var(--red-text)';
+    return `<tr>
+      <td style="text-align:center;color:var(--text-muted);font-size:12px;">${i+1}</td>
+      <td style="white-space:nowrap;font-size:12px;color:var(--text-secondary);">${esc(r.tanggal)}</td>
+      <td><span class="mono">${esc(r.nid)}</span></td>
+      <td><div style="display:flex;align-items:center;gap:8px;">
+        <div class="avatar" style="width:27px;height:27px;font-size:10px;flex-shrink:0;">${initials(r.nama)}</div>
+        <span style="font-weight:600;font-size:13px;">${esc(r.nama)}</span>
+      </div></td>
+      <td style="font-size:12.5px;color:var(--text-secondary);">${esc(r.fungsi)}</td>
+      <td><span style="background:var(--bg-elevated);border:1px solid var(--border-dark);border-radius:99px;padding:2px 9px;font-size:11.5px;font-weight:500;white-space:nowrap;">${esc(r.bidang)}</span></td>
+      <td style="font-size:12px;color:var(--text-secondary);max-width:180px;word-break:break-word;">${esc(r.judul)||'—'}</td>
+      <td class="score-cell" style="border-left:2px solid rgba(100,119,245,.25);"><span style="color:${nc(r.a1k1)};">${fmtS(r.a1k1)}</span></td>
+      <td class="score-cell"><span style="color:${nc(r.a1k2)};">${fmtS(r.a1k2)}</span></td>
+      <td class="score-cell"><span style="color:${nc(r.a1k3)};">${fmtS(r.a1k3)}</span></td>
+      <td class="score-cell"><span style="color:${nc(r.a1k4)};">${fmtS(r.a1k4)}</span></td>
+      <td class="score-cell"><span style="color:${nc(r.a1k5)};">${fmtS(r.a1k5)}</span></td>
+      <td class="score-cell" style="background:rgba(100,119,245,.06);font-weight:700;color:${nc(r.rataA1)};">${r.rataA1.toFixed(1)}</td>
+      <td class="score-cell" style="border-left:2px solid rgba(52,210,123,.25);"><span style="color:${nc(r.a2k1)};">${fmtS(r.a2k1)}</span></td>
+      <td class="score-cell"><span style="color:${nc(r.a2k2)};">${fmtS(r.a2k2)}</span></td>
+      <td class="score-cell"><span style="color:${nc(r.a2k3)};">${fmtS(r.a2k3)}</span></td>
+      <td class="score-cell"><span style="color:${nc(r.a2k4)};">${fmtS(r.a2k4)}</span></td>
+      <td class="score-cell"><span style="color:${nc(r.a2k5)};">${fmtS(r.a2k5)}</span></td>
+      <td class="score-cell" style="background:rgba(52,210,123,.06);font-weight:700;color:${nc(r.rataA2)};">${r.rataA2.toFixed(1)}</td>
+      <td class="score-cell" style="font-size:15px;font-weight:800;color:${nc(r.nilai)};">${r.nilai.toFixed(1)}</td>
+      <td style="text-align:center;">${assessBadge(r.keterangan)}</td>
+    </tr>`;
+  }).join('');
+}
+
+/* Render Uji Kompetensi */
+function renderUkTable(data) {
+  const tbody = document.getElementById('assessUkBody');
+  if (!data.length) {
+    tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state">
+      <div class="empty-state-icon">🏆</div>
+      <div class="empty-state-title">Tidak ada data</div>
+      <div class="empty-state-text">Periksa nama sheet "Uji Kompetensi" di spreadsheet.</div>
+    </div></td></tr>`; return;
+  }
+  tbody.innerHTML = data.map((r, i) => {
+    const pct  = Math.min(Math.max(r.nilai||0, 0), 100);
+    const clr  = pct>=70 ? 'var(--green)' : 'var(--red)';
+    const tclr = pct>=70 ? 'var(--green-text)' : 'var(--red-text)';
+    return `<tr>
+      <td style="text-align:center;color:var(--text-muted);font-size:12px;">${i+1}</td>
+      <td><div style="display:flex;align-items:center;gap:10px;">
+        <div class="avatar">${initials(r.nama)}</div>
+        <span style="font-weight:600;">${esc(r.nama)}</span>
+      </div></td>
+      <td style="font-size:12.5px;color:var(--text-secondary);">${esc(r.jabatan)}</td>
+      <td><span style="background:var(--bg-elevated);border:1px solid var(--border-dark);border-radius:99px;padding:2px 9px;font-size:11.5px;font-weight:500;">${esc(r.bidang)}</span></td>
+      <td style="text-align:center;font-family:'DM Mono',monospace;font-size:16px;font-weight:800;color:${tclr};">${r.nilai}</td>
+      <td style="padding:10px 16px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div style="flex:1;height:7px;background:var(--border-dark);border-radius:99px;overflow:hidden;">
+            <div style="width:${pct}%;height:100%;background:${clr};border-radius:99px;transition:width .5s;"></div>
+          </div>
+          <span style="font-size:11.5px;font-weight:600;color:${tclr};min-width:32px;text-align:right;">${pct}</span>
+        </div>
+      </td>
+      <td style="text-align:center;">${assessBadge(r.keterangan)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function assessBadge(ket) {
+  if (!ket) return '<span class="badge badge-inactive">—</span>';
+  const k = ket.toUpperCase();
+  if (k==='KOMPETEN')       return '<span class="badge badge-active">KOMPETEN</span>';
+  if (k==='CUKUP KOMPETEN') return '<span class="badge badge-expiring">CUKUP KOMPETEN</span>';
+  if (k==='BELUM KOMPETEN') return '<span class="badge badge-expired">BELUM KOMPETEN</span>';
+  if (k==='TIDAK KOMPETEN') return '<span class="badge badge-expired">TIDAK KOMPETEN</span>';
+  return `<span class="badge badge-inactive">${esc(ket)}</span>`;
+}
+
+function fmtS(v) {
+  if (!v && v!==0) return '<span style="color:var(--text-muted);">—</span>';
+  return v;
+}
+</script>

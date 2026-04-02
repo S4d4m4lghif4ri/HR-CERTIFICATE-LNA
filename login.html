@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Login — HR Certification System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0C0E14; --bg-surface: #13151E; --bg-elevated: #1A1D29;
+      --border: #242739; --border-dark: #2F3348;
+      --text: #E8EBF4; --text-secondary: #8B92AB; --text-muted: #4E5673;
+      --accent: #6477F5; --accent-light: rgba(100,119,245,.12);
+      --accent-glow: rgba(100,119,245,.3);
+      --green: #34D27B; --amber: #FBBF24; --red: #F05C5C;
+      --r: 10px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 14px; -webkit-font-smoothing: antialiased; color-scheme: dark; }
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg); color: var(--text);
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      background-image:
+        radial-gradient(ellipse 60% 50% at 20% 0%, rgba(100,119,245,.09) 0%, transparent 55%),
+        radial-gradient(ellipse 50% 40% at 80% 100%, rgba(167,139,250,.06) 0%, transparent 55%);
+      padding: 20px;
+    }
+
+    /* Grid orbs */
+    body::before {
+      content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background-image:
+        linear-gradient(rgba(100,119,245,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(100,119,245,.04) 1px, transparent 1px);
+      background-size: 52px 52px;
+    }
+
+    .login-wrap {
+      width: 100%; max-width: 440px;
+      position: relative; z-index: 1;
+    }
+
+    /* ── Brand ── */
+    .brand {
+      text-align: center; margin-bottom: 32px;
+    }
+    .brand-logo {
+      width: 56px; height: 56px; margin: 0 auto 14px;
+      background: linear-gradient(135deg, var(--accent) 0%, #8B5CF6 100%);
+      border-radius: 16px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 24px;
+      box-shadow: 0 8px 32px var(--accent-glow), 0 0 0 1px rgba(100,119,245,.3);
+    }
+    .brand-name {
+      font-size: 20px; font-weight: 800; color: var(--text);
+      letter-spacing: -.03em; margin-bottom: 4px;
+    }
+    .brand-sub { font-size: 13px; color: var(--text-muted); }
+
+    /* ── Card ── */
+    .login-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-dark);
+      border-radius: 18px;
+      box-shadow: 0 24px 80px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.04);
+      overflow: hidden;
+    }
+
+    /* ── Role tabs ── */
+    .role-tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      border-bottom: 1px solid var(--border);
+    }
+    .role-tab {
+      padding: 14px 8px; text-align: center; cursor: pointer;
+      transition: background .15s, color .15s;
+      border: none; background: none; font-family: 'DM Sans', sans-serif;
+      color: var(--text-muted); position: relative;
+    }
+    .role-tab:not(:last-child) { border-right: 1px solid var(--border); }
+    .role-tab .tab-icon { font-size: 18px; display: block; margin-bottom: 4px; }
+    .role-tab .tab-label { font-size: 11.5px; font-weight: 600; display: block; }
+    .role-tab .tab-desc  { font-size: 10px; color: var(--text-muted); display: block; margin-top: 2px; }
+    .role-tab::after {
+      content: ''; position: absolute; bottom: -1px; left: 0; right: 0;
+      height: 2px; border-radius: 99px;
+      transform: scaleX(0); transition: transform .2s;
+    }
+    .role-tab.admin::after     { background: var(--accent); }
+    .role-tab.employee::after  { background: var(--green); }
+    .role-tab.management::after{ background: var(--amber); }
+    .role-tab.active { background: var(--bg-elevated); color: var(--text); }
+    .role-tab.active::after { transform: scaleX(1); }
+
+    /* ── Form body ── */
+    .login-body { padding: 28px 28px 24px; }
+
+    .login-title {
+      font-size: 16px; font-weight: 700; color: var(--text);
+      letter-spacing: -.02em; margin-bottom: 4px;
+    }
+    .login-hint {
+      font-size: 12.5px; color: var(--text-muted); margin-bottom: 22px;
+      line-height: 1.5;
+    }
+    .login-hint .hint-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: 600;
+    }
+    .hint-admin      { background: rgba(100,119,245,.12); color: #7B8DF7; }
+    .hint-management { background: rgba(251,191,36,.1);   color: #FCD34D; }
+    .hint-employee   { background: rgba(52,210,123,.1);   color: #3EE088; }
+
+    .form-group { margin-bottom: 16px; }
+    .form-label {
+      display: block; font-size: 11.5px; font-weight: 600;
+      color: var(--text-secondary); letter-spacing: .02em; margin-bottom: 7px;
+    }
+    .form-input-wrap { position: relative; }
+    .form-input-icon {
+      position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+      font-size: 14px; pointer-events: none;
+    }
+    .form-control {
+      width: 100%; background: var(--bg-elevated);
+      border: 1px solid var(--border-dark); border-radius: 8px;
+      padding: 11px 12px 11px 38px;
+      font-family: 'DM Sans', sans-serif; font-size: 13.5px; color: var(--text);
+      outline: none; transition: border-color .15s, box-shadow .15s, background .15s;
+      color-scheme: dark;
+    }
+    .form-control:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-light);
+      background: #1F2230;
+    }
+    .form-control::placeholder { color: var(--text-muted); }
+    .pw-toggle {
+      position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+      cursor: pointer; background: none; border: none; color: var(--text-muted);
+      font-size: 14px; padding: 4px; border-radius: 4px;
+      transition: color .15s;
+    }
+    .pw-toggle:hover { color: var(--text-secondary); }
+
+    /* Error message */
+    .login-error {
+      display: none; background: rgba(240,92,92,.08);
+      border: 1px solid rgba(240,92,92,.25); border-radius: 8px;
+      padding: 10px 14px; font-size: 12.5px; color: #F87171;
+      margin-bottom: 16px; line-height: 1.5;
+    }
+    .login-error.show { display: block; animation: shake .4s ease; }
+    @keyframes shake {
+      0%,100%{transform:translateX(0)} 20%{transform:translateX(-6px)}
+      40%{transform:translateX(6px)} 60%{transform:translateX(-4px)}
+      80%{transform:translateX(4px)}
+    }
+
+    /* Submit button */
+    .btn-login {
+      width: 100%; padding: 13px; border: none; border-radius: 8px;
+      font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 700;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: background .15s, box-shadow .15s, transform .1s;
+      margin-top: 8px;
+    }
+    .btn-login:active { transform: scale(.98); }
+    .btn-login.role-admin {
+      background: linear-gradient(135deg, var(--accent) 0%, #8B5CF6 100%);
+      color: white;
+      box-shadow: 0 4px 20px rgba(100,119,245,.35), 0 0 0 1px rgba(100,119,245,.4);
+    }
+    .btn-login.role-admin:hover {
+      box-shadow: 0 6px 28px rgba(100,119,245,.5), 0 0 0 1px rgba(100,119,245,.6);
+    }
+    .btn-login.role-management {
+      background: linear-gradient(135deg, #D97706 0%, var(--amber) 100%);
+      color: #0C0E14;
+      box-shadow: 0 4px 20px rgba(251,191,36,.25);
+    }
+    .btn-login.role-employee {
+      background: linear-gradient(135deg, #059669 0%, var(--green) 100%);
+      color: #0C0E14;
+      box-shadow: 0 4px 20px rgba(52,210,123,.25);
+    }
+    .btn-login:disabled { opacity: .6; cursor: not-allowed; }
+    .spinner-sm {
+      width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.3);
+      border-top-color: white; border-radius: 50%;
+      animation: spin .7s linear infinite; flex-shrink: 0;
+    }
+    .spinner-sm.dark { border-color: rgba(0,0,0,.2); border-top-color: rgba(0,0,0,.7); }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Footer */
+    .login-footer {
+      padding: 14px 28px 18px;
+      border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .login-footer-text { font-size: 11.5px; color: var(--text-muted); }
+    .login-version { font-size: 11px; color: var(--text-muted); font-family: 'DM Mono', monospace; }
+
+    /* Default credentials hint */
+    .default-creds {
+      margin-top: 18px; padding: 13px 16px;
+      background: var(--bg-elevated); border: 1px solid var(--border-dark);
+      border-radius: 10px;
+    }
+    .default-creds-title {
+      font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .07em; color: var(--text-muted); margin-bottom: 10px;
+    }
+    .cred-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 5px 0; border-bottom: 1px solid var(--border);
+      font-size: 12px; cursor: pointer;
+      transition: color .1s;
+    }
+    .cred-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .cred-item:hover .cred-val { color: var(--accent-hover, #7B8DF7); }
+    .cred-name { color: var(--text-secondary); font-weight: 500; display: flex; align-items: center; gap: 6px; }
+    .cred-val  { font-family: 'DM Mono', monospace; font-size: 11.5px; color: var(--text-muted); }
+    .cred-dot  { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+
+<div class="login-wrap">
+
+  <!-- Brand -->
+  <div class="brand">
+    <div class="brand-logo">⚡</div>
+    <div class="brand-name">HR CertSystem</div>
+    <div class="brand-sub">PLN Nusantara Power · Sistem Monitoring Sertifikasi</div>
+  </div>
+
+  <!-- Card -->
+  <div class="login-card">
+
+    <!-- Role Tabs -->
+    <div class="role-tabs">
+      <button class="role-tab admin active" onclick="selectRole('admin', this)">
+        <span class="tab-icon">🛡️</span>
+        <span class="tab-label">Admin</span>
+        <span class="tab-desc">Full access</span>
+      </button>
+      <button class="role-tab management" onclick="selectRole('management', this)">
+        <span class="tab-icon">📊</span>
+        <span class="tab-label">Manajemen</span>
+        <span class="tab-desc">View only</span>
+      </button>
+      <button class="role-tab employee" onclick="selectRole('employee', this)">
+        <span class="tab-icon">👤</span>
+        <span class="tab-label">Karyawan</span>
+        <span class="tab-desc">Data sendiri</span>
+      </button>
+    </div>
+
+    <!-- Form Body -->
+    <div class="login-body">
+
+      <!-- Dynamic hint -->
+      <div class="login-title" id="loginTitle">Selamat Datang, Admin</div>
+      <div class="login-hint" id="loginHint">
+        <span class="hint-badge hint-admin">🛡️ Admin</span>
+        dapat mengakses semua fitur, mengelola data karyawan, sertifikasi, dan pengguna sistem.
+      </div>
+
+      <!-- Error -->
+      <div class="login-error" id="loginError">⚠ Username atau password salah.</div>
+
+      <!-- Username -->
+      <div class="form-group">
+        <label class="form-label">Username</label>
+        <div class="form-input-wrap">
+          <span class="form-input-icon">👤</span>
+          <input class="form-control" id="loginUsername" type="text"
+            placeholder="Masukkan username..."
+            autocomplete="username"
+            onkeydown="if(event.key==='Enter')document.getElementById('loginPassword').focus()"/>
+        </div>
+      </div>
+
+      <!-- Password -->
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <div class="form-input-wrap">
+          <span class="form-input-icon">🔒</span>
+          <input class="form-control" id="loginPassword" type="password"
+            placeholder="Masukkan password..."
+            autocomplete="current-password"
+            onkeydown="if(event.key==='Enter')doLogin()"/>
+          <button class="pw-toggle" onclick="togglePassword()" id="pwToggle" title="Show/hide">👁</button>
+        </div>
+      </div>
+
+      <!-- Submit -->
+      <button class="btn-login role-admin" id="loginBtn" onclick="doLogin()">
+        <span id="loginBtnText">Masuk sebagai Admin</span>
+      </button>
+    </div>
+
+    <!-- Footer -->
+    <div class="login-footer">
+      <span class="login-footer-text">HR Certification Monitoring System</span>
+      <span class="login-version">v2.0.0</span>
+    </div>
+  </div>
+
+  <!-- Default credentials hint (dev mode) -->
+  <div class="default-creds" id="defaultCreds">
+    <div class="default-creds-title">🔑 Default Login (klik untuk isi otomatis)</div>
+    <div class="cred-item" onclick="fillCreds('admin','admin123','admin')">
+      <span class="cred-name"><span class="cred-dot" style="background:#6477F5;box-shadow:0 0 5px rgba(100,119,245,.7);"></span>Admin</span>
+      <span class="cred-val">admin / admin123</span>
+    </div>
+    <div class="cred-item" onclick="fillCreds('manajemen','manajemen1','management')">
+      <span class="cred-name"><span class="cred-dot" style="background:#FBBF24;box-shadow:0 0 5px rgba(251,191,36,.7);"></span>Manajemen</span>
+      <span class="cred-val">manajemen / manajemen1</span>
+    </div>
+    <div class="cred-item" onclick="fillCreds('karyawan1','karyawan1','employee')">
+      <span class="cred-name"><span class="cred-dot" style="background:#34D27B;box-shadow:0 0 5px rgba(52,210,123,.7);"></span>Karyawan</span>
+      <span class="cred-val">karyawan1 / karyawan1</span>
+    </div>
+  </div>
+
+</div>
+
+<div style="position:fixed;bottom:16px;left:50%;transform:translateX(-50%);
+  font-size:11px;color:rgba(78,86,115,.5);z-index:1;">
+  ⚡ PLN Nusantara Power — Sistem Monitoring Sertifikasi Karyawan
+</div>
+
+<script>
+let activeRole = 'admin';
+
+const ROLE_META = {
+  admin: {
+    title:   'Selamat Datang, Admin',
+    hint:    '<span class="hint-badge hint-admin">🛡️ Admin</span> dapat mengakses semua fitur, mengelola data karyawan, sertifikasi, dan pengguna sistem.',
+    btn:     'Masuk sebagai Admin',
+    btnCls:  'role-admin',
+  },
+  management: {
+    title:   'Login Manajemen',
+    hint:    '<span class="hint-badge hint-management">📊 Manajemen</span> dapat melihat semua data (dashboard, sertifikasi, assessment, karyawan) namun tidak dapat menambah atau mengubah data.',
+    btn:     'Masuk sebagai Manajemen',
+    btnCls:  'role-management',
+  },
+  employee: {
+    title:   'Login Karyawan',
+    hint:    '<span class="hint-badge hint-employee">👤 Karyawan</span> hanya dapat melihat data pribadi sendiri — sertifikasi, hasil assessment, dan profil kompetensi.',
+    btn:     'Masuk sebagai Karyawan',
+    btnCls:  'role-employee',
+  }
+};
+
+function selectRole(role, btn) {
+  activeRole = role;
+  document.querySelectorAll('.role-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  const meta = ROLE_META[role];
+  document.getElementById('loginTitle').textContent   = meta.title;
+  document.getElementById('loginHint').innerHTML      = meta.hint;
+  document.getElementById('loginBtnText').textContent = meta.btn;
+  const lb = document.getElementById('loginBtn');
+  lb.className = 'btn-login ' + meta.btnCls;
+  hideError();
+}
+
+function fillCreds(user, pass, role) {
+  document.getElementById('loginUsername').value = user;
+  document.getElementById('loginPassword').value = pass;
+  // Switch tab
+  const tabMap = { admin:0, management:1, employee:2 };
+  const tabs   = document.querySelectorAll('.role-tab');
+  if (tabs[tabMap[role]]) selectRole(role, tabs[tabMap[role]]);
+}
+
+function togglePassword() {
+  const inp = document.getElementById('loginPassword');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+  document.getElementById('pwToggle').textContent = inp.type === 'password' ? '👁' : '🙈';
+}
+
+function showError(msg) {
+  const el = document.getElementById('loginError');
+  el.textContent = '⚠ ' + msg;
+  el.classList.remove('show');
+  void el.offsetWidth; // reflow to restart animation
+  el.classList.add('show');
+}
+function hideError() { document.getElementById('loginError').classList.remove('show'); }
+
+function setLoading(on) {
+  const btn  = document.getElementById('loginBtn');
+  const text = document.getElementById('loginBtnText');
+  const isDark = activeRole !== 'admin';
+  if (on) {
+    btn.disabled = true;
+    btn.innerHTML = `<div class="spinner-sm ${isDark?'dark':''}"></div><span>Memverifikasi...</span>`;
+  } else {
+    btn.disabled  = false;
+    btn.innerHTML = `<span id="loginBtnText">${ROLE_META[activeRole].btn}</span>`;
+  }
+}
+
+function doLogin() {
+  const username = document.getElementById('loginUsername').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  if (!username || !password) { showError('Username dan password wajib diisi.'); return; }
+  hideError(); setLoading(true);
+
+  google.script.run
+    .withSuccessHandler(res => {
+      setLoading(false);
+      if (res.error) { showError(res.error); return; }
+      // Validate role matches tab selection
+      if (res.user.role !== activeRole) {
+        showError(`Akun ini bukan role "${ROLE_META[activeRole].btn.replace('Masuk sebagai ','')}". Pilih tab yang sesuai.`);
+        return;
+      }
+      // Store session
+      sessionStorage.setItem('HR_TOKEN',   res.token);
+      sessionStorage.setItem('HR_USER',    JSON.stringify(res.user));
+      // Redirect to main app
+      google.script.run
+        .withSuccessHandler(url => { window.top.location.href = url; })
+        .getScriptUrl();
+    })
+    .withFailureHandler(err => {
+      setLoading(false);
+      showError(err.message || 'Terjadi kesalahan koneksi.');
+    })
+    .loginUser(username, password);
+}
+
+// Auto-focus
+document.getElementById('loginUsername').focus();
+</script>
+</body>
+</html>

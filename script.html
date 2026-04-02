@@ -1,0 +1,338 @@
+<script>
+/* ============================================================
+   HR CERTIFICATION MONITORING SYSTEM — GLOBAL SCRIPTS v2
+   ============================================================ */
+
+// ── App State ─────────────────────────────────────────────────
+const APP = {
+  currentPage:    'dashboard',
+  certifications: [],
+  employees:      [],
+  dashboardStats: null,
+  charts:         {},
+  session:        null   // { token, user: { username, role, employeeId, displayName } }
+};
+
+// ── Toast ─────────────────────────────────────────────────────
+function showToast(msg, type='info', dur=3500) {
+  const icons = { success:'✓', error:'✕', info:'ℹ' };
+  const t = document.createElement('div');
+  t.className = `toast toast-${type}`;
+  t.innerHTML = `<span class="toast-icon">${icons[type]||'ℹ'}</span><span>${msg}</span>`;
+  document.getElementById('toastContainer').appendChild(t);
+  setTimeout(() => { t.classList.add('hide'); setTimeout(() => t.remove(), 250); }, dur);
+}
+
+// ── Auth helpers ──────────────────────────────────────────────
+function getRole()    { return APP.session?.user?.role || 'employee'; }
+function isAdmin()    { return getRole() === 'admin'; }
+function isMgmt()     { return getRole() === 'management'; }
+function isEmployee() { return getRole() === 'employee'; }
+function canEdit()    { return isAdmin(); }
+
+// ── Role UI ───────────────────────────────────────────────────
+function applyRoleUI() {
+  const role = getRole();
+  const user = APP.session?.user;
+
+  // Sidebar user info
+  const dname = user?.displayName || user?.username || '—';
+  document.getElementById('sidebarUserName').textContent   = dname;
+  document.getElementById('sidebarUserAvatar').textContent = initials(dname);
+  document.getElementById('sidebarUserRole').textContent   =
+    role==='admin' ? '🛡️ Administrator' : role==='management' ? '📊 Manajemen' : '👤 Karyawan';
+
+  const dotColors = { admin:'#6477F5', management:'#FBBF24', employee:'#34D27B' };
+  const dot = document.getElementById('sidebarRoleDot');
+  if (dot) { dot.style.background=dotColors[role]; dot.style.boxShadow=`0 0 6px ${dotColors[role]}`; }
+
+  // Nav show/hide per role
+  const show = id => { const el=document.getElementById(id); if(el) el.style.display=''; };
+  const hide = id => { const el=document.getElementById(id); if(el) el.style.display='none'; };
+
+  if (role === 'admin') {
+    ['nav-dashboard','nav-certifications','nav-assessment','nav-employees',
+     'nav-users','nav-addcert','nav-seed','nav-myprofile'].forEach(show);
+    hide('nav-myprofile');
+  } else if (role === 'management') {
+    ['nav-dashboard','nav-certifications','nav-assessment','nav-employees'].forEach(show);
+    ['nav-users','nav-addcert','nav-seed','nav-myprofile'].forEach(hide);
+  } else {
+    // employee
+    ['nav-dashboard','nav-certifications','nav-assessment','nav-employees',
+     'nav-users','nav-addcert','nav-seed'].forEach(hide);
+    show('nav-myprofile');
+  }
+
+  // Hide admin-only action buttons (add/edit) for management & employee
+  if (!isAdmin()) {
+    document.querySelectorAll('.admin-only').forEach(el => el.style.display='none');
+  }
+}
+
+// ── Navigate ──────────────────────────────────────────────────
+const PAGE_TITLES = {
+  dashboard:     { title:'Dashboard',           subtitle:'Overview of certification status' },
+  certifications:{ title:'Certifications',      subtitle:'Manage and track all certifications' },
+  assessment:    { title:'Penilaian Assessment', subtitle:'Data hasil assessment kompetensi karyawan' },
+  employees:     { title:'Employee Management', subtitle:'Manage employee records' },
+  users:         { title:'Manajemen Pengguna',  subtitle:'Kelola akun dan hak akses sistem' },
+  myprofile:     { title:'Profil Saya',          subtitle:'Sertifikasi & assessment Anda' }
+};
+
+const PAGE_ALLOW = {
+  admin:      ['dashboard','certifications','assessment','employees','users','myprofile'],
+  management: ['dashboard','certifications','assessment','employees'],
+  employee:   ['myprofile']
+};
+
+function navigateTo(page) {
+  const allowed = PAGE_ALLOW[getRole()] || [];
+  if (!allowed.includes(page)) { showToast('Akses tidak diizinkan.','error'); return; }
+  APP.currentPage = page;
+  document.querySelectorAll('.page-content').forEach(p => p.classList.add('hidden'));
+  const target = document.getElementById('page-' + page);
+  if (target) target.classList.remove('hidden');
+  document.querySelectorAll('.nav-item[data-page]').forEach(item =>
+    item.classList.toggle('active', item.dataset.page === page));
+  const t = PAGE_TITLES[page] || {};
+  document.getElementById('topbarTitle').textContent    = t.title    || '';
+  document.getElementById('topbarSubtitle').textContent = t.subtitle || '';
+  if (page==='dashboard')      loadDashboard();
+  if (page==='certifications') loadCertifications();
+  if (page==='assessment')     loadAssessment();
+  if (page==='employees')      loadEmployees();
+  if (page==='users')          loadUsersPage();
+  if (page==='myprofile')      loadMyProfile();
+}
+
+// ── Sidebar Toggle ────────────────────────────────────────────
+function toggleSidebar() {
+  const s=document.getElementById('sidebar'),w=document.getElementById('mainWrapper'),i=document.getElementById('collapseIcon');
+  s.classList.toggle('collapsed'); w.classList.toggle('collapsed');
+  i.textContent=s.classList.contains('collapsed')?'▶':'◀';
+}
+
+// ── Badge / Status ────────────────────────────────────────────
+function getStatusBadge(status) {
+  const map={'Active':'badge-active','Expiring Soon':'badge-expiring','Expired':'badge-expired','Inactive':'badge-inactive'};
+  return `<span class="badge ${map[status]||'badge-inactive'}">${esc(status)}</span>`;
+}
+function calcStatus(expireDate) {
+  if (!expireDate) return 'Unknown';
+  const today=new Date(); today.setHours(0,0,0,0);
+  const d=Math.ceil((new Date(expireDate)-today)/86400000);
+  return d<0?'Expired':d<=90?'Expiring Soon':'Active';
+}
+
+// ── Helpers ───────────────────────────────────────────────────
+function formatDate(s) {
+  if (!s) return '—';
+  const d=new Date(s); return isNaN(d)?s:d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+}
+function initials(name) {
+  if (!name) return '??';
+  return name.split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase();
+}
+function daysUntil(s) {
+  if (!s) return null;
+  const today=new Date(); today.setHours(0,0,0,0);
+  return Math.ceil((new Date(s)-today)/86400000);
+}
+function esc(str) {
+  if (!str && str!==0) return '';
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function animateCounter(el, target, dur=700) {
+  if (!el) return;
+  const start=performance.now(), from=parseInt(el.textContent)||0;
+  const run=now=>{const p=Math.min((now-start)/dur,1);el.textContent=Math.round(from+(target-from)*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(run);};
+  requestAnimationFrame(run);
+}
+
+// ── Modal ─────────────────────────────────────────────────────
+function openModal(id)  { document.getElementById(id).classList.add('open');    document.body.style.overflow='hidden'; }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); document.body.style.overflow=''; }
+document.addEventListener('click', e => {
+  if (e.target.classList.contains('modal-overlay')) { e.target.classList.remove('open'); document.body.style.overflow=''; }
+});
+
+// ── Sort ──────────────────────────────────────────────────────
+function sortTable(data, col, asc) {
+  return [...data].sort((a,b)=>{
+    let va=a[col]||'',vb=b[col]||'';
+    if(typeof va==='string')va=va.toLowerCase();
+    if(typeof vb==='string')vb=vb.toLowerCase();
+    return va<vb?(asc?-1:1):va>vb?(asc?1:-1):0;
+  });
+}
+
+// ── File to Base64 ────────────────────────────────────────────
+function fileToBase64(file) {
+  return new Promise((res,rej)=>{const r=new FileReader();r.onload=e=>res(e.target.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(file);});
+}
+
+// ── Charts ────────────────────────────────────────────────────
+const CC={accent:'#6477F5',green:'#34D27B',amber:'#FBBF24',red:'#F05C5C',purple:'#A78BFA',cyan:'#22D3EE',orange:'#FB923C',palette:['#6477F5','#34D27B','#FBBF24','#F05C5C','#A78BFA','#22D3EE','#FB923C','#F472B6']};
+const tooltipCfg=()=>({backgroundColor:'#1A1D29',borderColor:'#2F3348',borderWidth:1,titleColor:'#E8EBF4',bodyColor:'#8B92AB',titleFont:{family:'DM Sans',size:12,weight:'600'},bodyFont:{family:'DM Sans',size:12},padding:10,cornerRadius:8,displayColors:false});
+const axisCfg=(color='#4E5673')=>({ticks:{font:{family:'DM Sans',size:11},color},grid:{color:'#1F2230'},border:{display:false}});
+function destroyChart(id){if(APP.charts[id]){APP.charts[id].destroy();delete APP.charts[id];}}
+function createPieChart(id,labels,data){destroyChart(id);const ctx=document.getElementById(id);if(!ctx)return;APP.charts[id]=new Chart(ctx,{type:'doughnut',data:{labels,datasets:[{data,backgroundColor:[CC.green,CC.amber,CC.red],borderWidth:0,hoverOffset:6}]},options:{responsive:true,maintainAspectRatio:false,cutout:'68%',plugins:{legend:{position:'bottom',labels:{padding:16,font:{family:'DM Sans',size:12,weight:'500'},color:'#8B92AB',usePointStyle:true,pointStyleWidth:8}},tooltip:tooltipCfg()}}});}
+function createBarChart(id,labels,data,label,color){destroyChart(id);const ctx=document.getElementById(id);if(!ctx)return;APP.charts[id]=new Chart(ctx,{type:'bar',data:{labels,datasets:[{label,data,backgroundColor:color||CC.accent,borderRadius:6,borderSkipped:false,maxBarThickness:42}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:tooltipCfg()},scales:{x:{...axisCfg(),grid:{display:false}},y:{...axisCfg(),beginAtZero:true,ticks:{...axisCfg().ticks,precision:0}}}}});}
+function createLineChart(id,labels,data){destroyChart(id);const ctx=document.getElementById(id);if(!ctx)return;APP.charts[id]=new Chart(ctx,{type:'line',data:{labels,datasets:[{label:'Expiring',data,borderColor:CC.accent,backgroundColor:'rgba(100,119,245,.08)',fill:true,tension:.4,pointRadius:4,pointBackgroundColor:CC.accent,pointBorderWidth:2,pointBorderColor:'#13151E',borderWidth:2.5}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:tooltipCfg()},scales:{x:{...axisCfg(),grid:{display:false}},y:{...axisCfg(),beginAtZero:true,ticks:{...axisCfg().ticks,precision:0}}}}});}
+
+// ── Logout ────────────────────────────────────────────────────
+function doLogout() {
+  if (!confirm('Yakin ingin keluar?')) return;
+  const token = APP.session?.token;
+  google.script.run
+    .withSuccessHandler(() => {
+      sessionStorage.removeItem('HR_TOKEN');
+      sessionStorage.removeItem('HR_USER');
+      APP.session = null;
+      location.reload();
+    })
+    .withFailureHandler(() => { sessionStorage.clear(); location.reload(); })
+    .logoutUser(token);
+}
+
+// ── Change My Password ────────────────────────────────────────
+function openChangeMyPassword() {
+  ['myOldPw','myNewPw','myConfirmPw'].forEach(id=>document.getElementById(id).value='');
+  openModal('changeMyPwModal');
+}
+function submitChangeMyPassword() {
+  const oldPw=document.getElementById('myOldPw').value;
+  const newPw=document.getElementById('myNewPw').value;
+  const confPw=document.getElementById('myConfirmPw').value;
+  if(!oldPw||!newPw||!confPw){showToast('Semua field wajib diisi.','error');return;}
+  if(newPw!==confPw){showToast('Konfirmasi tidak cocok.','error');return;}
+  if(newPw.length<6){showToast('Minimal 6 karakter.','error');return;}
+  const btn=document.getElementById('changeMyPwBtn');
+  btn.disabled=true;btn.textContent='Menyimpan...';
+  google.script.run
+    .withSuccessHandler(res=>{btn.disabled=false;btn.textContent='Simpan Password';if(res.error){showToast(res.error,'error');return;}showToast('Password berhasil diubah!','success');closeModal('changeMyPwModal');})
+    .withFailureHandler(err=>{btn.disabled=false;btn.textContent='Simpan Password';showToast(err.message,'error');})
+    .changePassword(APP.session.user.username,oldPw,newPw);
+}
+
+// ── My Profile (employee) ─────────────────────────────────────
+function loadMyProfile() {
+  const user = APP.session?.user;
+  if (!user?.employeeId) {
+    document.getElementById('page-myprofile').innerHTML=`<div class="breadcrumb"><span>HR System</span><span class="breadcrumb-sep">›</span><span class="breadcrumb-current">Profil Saya</span></div><div class="empty-state" style="padding:80px;"><div class="empty-state-icon">⚠️</div><div class="empty-state-title">Employee ID tidak terhubung</div><div class="empty-state-text">Hubungi administrator untuk menghubungkan akun Anda.</div></div>`;
+    return;
+  }
+  const el=document.getElementById('page-myprofile');
+  el.innerHTML=`<div class="breadcrumb"><span>HR System</span><span class="breadcrumb-sep">›</span><span class="breadcrumb-current">Profil Saya</span></div>
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+    <div><div class="section-title">Profil Kompetensi Saya</div><div class="section-subtitle">Data sertifikasi & hasil assessment</div></div>
+    <button class="btn btn-ghost btn-sm" onclick="loadMyProfile()">↻ Refresh</button>
+  </div>
+  <div id="myProfileSkeleton" style="display:flex;flex-direction:column;gap:12px;">
+    <div class="skeleton" style="height:90px;border-radius:var(--radius-md);"></div>
+    <div class="skeleton" style="height:220px;border-radius:var(--radius-md);"></div>
+    <div class="skeleton" style="height:220px;border-radius:var(--radius-md);"></div>
+  </div>
+  <div id="myProfileContent" style="display:none;"></div>`;
+  google.script.run
+    .withSuccessHandler(res=>{
+      document.getElementById('myProfileSkeleton').style.display='none';
+      document.getElementById('myProfileContent').style.display='';
+      if(res.error){document.getElementById('myProfileContent').innerHTML=`<div class="empty-state"><div class="empty-state-icon">⚠️</div><div class="empty-state-title">Gagal memuat profil</div><div class="empty-state-text">${esc(res.error)}</div></div>`;return;}
+      _buildMyProfileHTML(res.profile);
+    })
+    .withFailureHandler(err=>showToast(err.message,'error'))
+    .getEmployeeProfile(user.employeeId, user.displayName);
+}
+
+function _buildMyProfileHTML(p) {
+  // Load employees if needed then render
+  const render = () => {
+    const emp=APP.employees.find(e=>e.id===p.employeeId)||{};
+    const clr=typeof divColor==='function'?divColor(emp.division||''):'#6477F5';
+    const content=document.getElementById('myProfileContent');
+
+    // Identity card
+    let html=`<div style="background:var(--bg-surface);border:1px solid var(--border-dark);border-radius:var(--radius-md);padding:20px 24px;margin-bottom:18px;display:flex;align-items:center;gap:18px;box-shadow:var(--shadow-sm);">
+      <div style="width:58px;height:58px;border-radius:50%;flex-shrink:0;background:${clr}1A;color:${clr};border:2px solid ${clr}40;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;">${initials(p.name)}</div>
+      <div style="flex:1;">
+        <div style="font-size:20px;font-weight:800;color:var(--text-primary);letter-spacing:-.025em;">${esc(p.name)}</div>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:5px;flex-wrap:wrap;">
+          <span style="font-size:13px;color:var(--text-secondary);">${esc(emp.position||'—')}</span>
+          <span style="color:var(--border-bright);">·</span>
+          <span style="font-size:12px;font-weight:600;color:${clr};background:${clr}1A;padding:2px 10px;border-radius:99px;">${esc(emp.division||'—')}</span>
+          <span style="color:var(--border-bright);">·</span>
+          <span class="mono" style="font-size:12px;color:var(--text-muted);">${esc(p.employeeId)}</span>
+        </div>
+      </div>
+      ${getStatusBadge(emp.status||'Active')}
+    </div>`;
+
+    // Mini stats
+    html+=`<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px;">
+      <div class="emp-mini-stat"><div class="emp-mini-stat-val" style="color:var(--accent-hover);">${p.certTotal}</div><div class="emp-mini-stat-label">Total Sertifikasi</div></div>
+      <div class="emp-mini-stat"><div class="emp-mini-stat-val" style="color:var(--green-text);">${p.certActive}</div><div class="emp-mini-stat-label">Active</div></div>
+      <div class="emp-mini-stat"><div class="emp-mini-stat-val" style="color:var(--amber-text);">${p.certExpiringSoon}</div><div class="emp-mini-stat-label">Expiring Soon</div></div>
+      <div class="emp-mini-stat"><div class="emp-mini-stat-val" style="color:var(--red-text);">${p.certExpired}</div><div class="emp-mini-stat-label">Expired</div></div>
+    </div>`;
+
+    // Certifications
+    html+=`<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text-muted);margin-bottom:8px;">📜 Sertifikasi Saya (${p.certTotal})</div>
+    <div class="card" style="overflow:hidden;margin-bottom:18px;">`;
+    if(!p.certifications.length){html+=`<div style="padding:28px;text-align:center;color:var(--text-muted);">Belum ada sertifikasi</div>`;}
+    else { html+=p.certifications.map(c=>{
+      const d=daysUntil(c.expireDateRaw);
+      const hint=d!==null?(d<0?`<span style="font-size:11px;color:var(--red-text);">Expired ${Math.abs(d)}d ago</span>`:d<=90?`<span style="font-size:11px;color:var(--amber-text);">in ${d}d</span>`:''):'';
+      const fileBtn=c.fileUrl?`<a href="${c.fileUrl}" target="_blank" class="btn-link" style="font-size:11.5px;">📎</a>`:'—';
+      return `<div style="display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--border);transition:background .15s;" onmouseenter="this.style.background='var(--bg-hover)'" onmouseleave="this.style.background=''">
+        <div><div style="font-weight:600;font-size:13px;">${esc(c.certName)}</div><div class="mono" style="margin-top:2px;">${esc(c.certNumber)}</div></div>
+        <div style="text-align:right;"><div style="font-size:12px;color:var(--text-secondary);">${c.issueDate||'—'}</div><div style="font-size:11px;color:var(--text-muted);">issued</div></div>
+        <div style="text-align:right;"><div style="font-size:12px;color:var(--text-secondary);">${c.expireDate||'—'}</div>${hint}</div>
+        <div style="display:flex;align-items:center;gap:8px;">${getStatusBadge(c.status)} ${fileBtn}</div>
+      </div>`;
+    }).join('');}
+    html+=`</div>`;
+
+    // Assessment summary
+    const aRows=[{label:'Assessment 1',data:p.assesment1},{label:'Assessment 2',data:p.assesment2},{label:'Assessment Internal 3',data:p.assesment3}];
+    html+=`<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text-muted);margin-bottom:8px;">📊 Hasil Assessment</div>
+    <div class="card" style="overflow:hidden;margin-bottom:18px;">`;
+    aRows.forEach(a=>{
+      if(!a.data){html+=`<div style="padding:12px 18px;border-bottom:1px solid var(--border);font-size:13px;color:var(--text-muted);">${a.label} — <em>belum mengikuti</em></div>`;return;}
+      const fc=a.data.nilai>=2.5?'var(--green-text)':a.data.nilai>=2?'var(--amber-text)':'var(--red-text)';
+      html+=`<div style="display:grid;grid-template-columns:160px 1fr auto;align-items:center;gap:14px;padding:13px 18px;border-bottom:1px solid var(--border);">
+        <div><div style="font-size:10.5px;color:var(--text-muted);">${a.label}</div><div style="font-size:12px;font-weight:600;color:var(--text-primary);">${esc(a.data.judul)||'—'}</div><div style="font-size:11px;color:var(--text-muted);">${esc(a.data.tanggal)}</div></div>
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;"><span style="font-size:11px;color:var(--text-muted);width:66px;">Assesor 1</span><div style="flex:1;height:5px;background:var(--border-dark);border-radius:99px;overflow:hidden;"><div style="width:${Math.round((a.data.rataA1/3)*100)}%;height:100%;background:var(--accent);border-radius:99px;"></div></div><span style="font-size:11.5px;font-weight:700;color:var(--accent-hover);min-width:26px;text-align:right;">${a.data.rataA1.toFixed(1)}</span></div>
+          <div style="display:flex;align-items:center;gap:8px;"><span style="font-size:11px;color:var(--text-muted);width:66px;">Assesor 2</span><div style="flex:1;height:5px;background:var(--border-dark);border-radius:99px;overflow:hidden;"><div style="width:${Math.round((a.data.rataA2/3)*100)}%;height:100%;background:var(--green);border-radius:99px;"></div></div><span style="font-size:11.5px;font-weight:700;color:var(--green-text);min-width:26px;text-align:right;">${a.data.rataA2.toFixed(1)}</span></div>
+        </div>
+        <div style="text-align:center;"><span style="font-size:22px;font-weight:900;color:${fc};">${a.data.nilai.toFixed(1)}</span>${typeof assessBadgeProfile==='function'?'<div style="margin-top:4px;">'+assessBadgeProfile(a.data.keterangan)+'</div>':''}</div>
+      </div>`;
+    });
+    html+=`</div>`;
+
+    // Uji Kompetensi
+    html+=`<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text-muted);margin-bottom:8px;">🏆 Uji Kompetensi</div>
+    <div class="card" style="overflow:hidden;">`;
+    if(!p.ujiKompetensi){html+=`<div style="padding:20px;text-align:center;color:var(--text-muted);">Belum mengikuti Uji Kompetensi</div>`;}
+    else{const uk=p.ujiKompetensi,pct=Math.min(uk.nilai,100),clruk=pct>=70?'var(--green)':'var(--red)',tclruk=pct>=70?'var(--green-text)':'var(--red-text)';
+      html+=`<div style="padding:18px 20px;display:flex;align-items:center;gap:18px;">
+        <div style="flex:1;"><div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;"><span style="font-size:12px;color:var(--text-muted);">Jabatan:</span><span style="font-size:12.5px;font-weight:600;color:var(--text-primary);">${esc(uk.jabatan)||'—'}</span></div>
+        <div style="display:flex;align-items:center;gap:10px;"><div style="flex:1;height:10px;background:var(--border-dark);border-radius:99px;overflow:hidden;"><div style="width:${pct}%;height:100%;background:${clruk};border-radius:99px;"></div></div><span style="font-size:22px;font-weight:900;color:${tclruk};min-width:40px;text-align:right;">${uk.nilai}</span></div>
+        <div style="margin-top:8px;font-size:11.5px;color:var(--text-muted);">Threshold: 70 · Bidang: <strong>${esc(uk.bidang)||'—'}</strong></div></div>
+        ${typeof assessBadgeProfile==='function'?assessBadgeProfile(uk.keterangan):''}
+      </div>`;}
+    html+=`</div>`;
+    content.innerHTML=html;
+  };
+
+  if(!APP.employees.length){
+    google.script.run.withSuccessHandler(data=>{if(!data.error)APP.employees=data;render();}).getEmployees();
+  } else { render(); }
+}
+
+// ── Nav bind ──────────────────────────────────────────────────
+document.querySelectorAll('.nav-item[data-page]').forEach(item =>
+  item.addEventListener('click', () => navigateTo(item.dataset.page)));
+</script>

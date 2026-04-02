@@ -1,0 +1,736 @@
+<!-- ══════════════════════════════════════════════════════════
+     EMPLOYEES PAGE
+     ══════════════════════════════════════════════════════════ -->
+<div id="page-employees" class="page-content hidden">
+  <div class="breadcrumb">
+    <span>HR System</span><span class="breadcrumb-sep">›</span>
+    <span class="breadcrumb-current">Employees</span>
+  </div>
+
+  <div class="section-header">
+    <div>
+      <div class="section-title">Employees</div>
+      <div class="section-subtitle" id="empCount">Loading employees...</div>
+    </div>
+    <button class="btn btn-primary" onclick="openModal('addEmpModal')">+ Add Employee</button>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <div class="toolbar-search">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="empSearch" placeholder="Search name, division, position..." oninput="filterEmployees()"/>
+    </div>
+    <select class="filter-select" id="filterEmpDivision" onchange="filterEmployees()">
+      <option value="">All Divisions</option>
+    </select>
+    <select class="filter-select" id="filterEmpStatus" onchange="filterEmployees()">
+      <option value="">All Status</option>
+      <option value="Active">Active</option>
+      <option value="Inactive">Inactive</option>
+    </select>
+    <div class="toolbar-right">
+      <button class="btn btn-ghost btn-sm" onclick="clearEmpFilters()">Clear</button>
+    </div>
+  </div>
+
+  <!-- View Toggle -->
+  <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;">
+    <button class="btn btn-ghost btn-sm" id="viewGrid"
+      onclick="setEmpView('grid')"
+      style="background:var(--accent-light);color:var(--accent-hover);border-color:rgba(100,119,245,.3);">
+      ▦ Grid
+    </button>
+    <button class="btn btn-ghost btn-sm" id="viewTable" onclick="setEmpView('table')">☰ Table</button>
+    <span style="font-size:12px;color:var(--text-muted);margin-left:6px;">— Klik nama untuk lihat profil lengkap</span>
+  </div>
+
+  <!-- Grid View -->
+  <div id="empGridView">
+    <div id="empGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:14px;"></div>
+  </div>
+
+  <!-- Table View -->
+  <div id="empTableView" style="display:none;">
+    <div class="table-wrapper">
+      <table>
+        <thead><tr>
+          <th onclick="sortEmpTable('id')"       style="cursor:pointer;">ID ↕</th>
+          <th onclick="sortEmpTable('name')"     style="cursor:pointer;min-width:180px;">Name ↕</th>
+          <th onclick="sortEmpTable('division')" style="cursor:pointer;">Division ↕</th>
+          <th onclick="sortEmpTable('position')" style="cursor:pointer;">Position ↕</th>
+          <th onclick="sortEmpTable('status')"   style="cursor:pointer;">Status ↕</th>
+          <th style="text-align:center;">Certifications</th>
+          <th style="text-align:center;">Profil</th>
+        </tr></thead>
+        <tbody id="empTableBody">
+          <tr><td colspan="7" style="text-align:center;padding:48px;">
+            <div class="spinner" style="margin:0 auto;"></div>
+          </td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     ADD EMPLOYEE MODAL
+     ══════════════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="addEmpModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div><div class="modal-title">Add New Employee</div>
+           <div class="modal-subtitle">Fill in the employee details</div></div>
+      <button class="modal-close" onclick="closeModal('addEmpModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group full">
+          <label class="form-label">Full Name <span class="required">*</span></label>
+          <input class="form-control" id="empName" type="text" placeholder="e.g. Andi Pratama"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Division <span class="required">*</span></label>
+          <select class="form-control" id="empDivision">
+            <option value="">Select division...</option>
+            <option>Maintenance</option><option>Operation</option><option>Safety</option>
+            <option>Engineering</option><option>HR</option><option>Finance</option><option>Logistics</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Position <span class="required">*</span></label>
+          <input class="form-control" id="empPosition" type="text" placeholder="e.g. Senior Technician"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Status</label>
+          <select class="form-control" id="empStatus">
+            <option value="Active">Active</option><option value="Inactive">Inactive</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('addEmpModal')">Cancel</button>
+      <button class="btn btn-primary" id="addEmpBtn" onclick="submitAddEmployee()">Add Employee</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     EMPLOYEE PROFILE PANEL (slide-in from right)
+     ══════════════════════════════════════════════════════════ -->
+<div id="empProfileOverlay" onclick="closeEmpProfile()" style="
+  position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(6px);
+  z-index:300;opacity:0;pointer-events:none;transition:opacity .25s ease;"></div>
+
+<div id="empProfilePanel" style="
+  position:fixed;top:0;right:0;bottom:0;width:min(820px,95vw);
+  background:var(--bg-surface);border-left:1px solid var(--border-dark);
+  z-index:301;display:flex;flex-direction:column;
+  transform:translateX(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);
+  overflow:hidden;">
+
+  <!-- Panel Header -->
+  <div id="empPanelHeader" style="
+    padding:20px 24px 16px;border-bottom:1px solid var(--border);
+    background:rgba(255,255,255,.02);position:relative;flex-shrink:0;">
+    <button onclick="closeEmpProfile()" style="
+      position:absolute;top:16px;right:16px;width:32px;height:32px;
+      border:1px solid var(--border-dark);border-radius:var(--radius-sm);
+      background:var(--bg-elevated);color:var(--text-muted);cursor:pointer;
+      font-size:14px;display:flex;align-items:center;justify-content:center;
+      transition:background .15s,color .15s;"
+      onmouseenter="this.style.background='var(--red-light)';this.style.color='var(--red-text)'"
+      onmouseleave="this.style.background='var(--bg-elevated)';this.style.color='var(--text-muted)'">✕</button>
+
+    <!-- Loading header -->
+    <div id="empPanelHeaderLoading">
+      <div class="skeleton" style="width:180px;height:22px;margin-bottom:8px;"></div>
+      <div class="skeleton" style="width:120px;height:14px;"></div>
+    </div>
+
+    <!-- Loaded header -->
+    <div id="empPanelHeaderContent" style="display:none;">
+      <div style="display:flex;align-items:center;gap:14px;">
+        <div id="empPanelAvatar" style="
+          width:52px;height:52px;border-radius:50%;flex-shrink:0;
+          display:flex;align-items:center;justify-content:center;
+          font-size:18px;font-weight:800;border:2px solid rgba(100,119,245,.3);
+          background:var(--accent-light);color:var(--accent-hover);"></div>
+        <div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <h2 id="empPanelName" style="font-size:18px;font-weight:800;color:var(--text-primary);letter-spacing:-.02em;"></h2>
+            <span id="empPanelStatusBadge"></span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;margin-top:4px;flex-wrap:wrap;">
+            <span id="empPanelPosition" style="font-size:13px;color:var(--text-secondary);"></span>
+            <span style="color:var(--border-bright);">·</span>
+            <span id="empPanelDivision" style="font-size:12px;font-weight:600;padding:2px 10px;border-radius:99px;"></span>
+            <span style="color:var(--border-bright);">·</span>
+            <span id="empPanelId" style="font-family:'DM Mono',monospace;font-size:12px;color:var(--text-muted);"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Panel Body (scrollable) -->
+  <div id="empPanelBody" style="flex:1;overflow-y:auto;padding:20px 24px 40px;">
+
+    <!-- Loading skeleton -->
+    <div id="empPanelLoading">
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px;">
+        <div class="skeleton" style="height:80px;border-radius:var(--radius-md);"></div>
+        <div class="skeleton" style="height:80px;border-radius:var(--radius-md);"></div>
+        <div class="skeleton" style="height:80px;border-radius:var(--radius-md);"></div>
+        <div class="skeleton" style="height:80px;border-radius:var(--radius-md);"></div>
+      </div>
+      <div class="skeleton" style="height:200px;border-radius:var(--radius-md);margin-bottom:14px;"></div>
+      <div class="skeleton" style="height:160px;border-radius:var(--radius-md);"></div>
+    </div>
+
+    <!-- Content (hidden until loaded) -->
+    <div id="empPanelContent" style="display:none;"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     EMPLOYEES PAGE SCRIPTS
+     ══════════════════════════════════════════════════════════ -->
+<style>
+.emp-mini-stat {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  display: flex; flex-direction: column; gap: 6px;
+  transition: border-color .15s;
+}
+.emp-mini-stat:hover { border-color: var(--border-bright); }
+.emp-mini-stat-val  { font-size: 26px; font-weight: 800; color: var(--text-primary); letter-spacing: -.04em; line-height: 1; }
+.emp-mini-stat-label{ font-size: 11.5px; color: var(--text-muted); font-weight: 500; }
+
+.assess-row {
+  display: grid;
+  grid-template-columns: 160px 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  transition: background .15s;
+}
+.assess-row:hover { background: var(--bg-hover); }
+.assess-row:last-child { border-bottom: none; }
+
+.criteria-bar-row {
+  display: grid;
+  grid-template-columns: 140px 1fr 40px;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.score-pill {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 20px; border-radius: 99px;
+  font-size: 11px; font-weight: 700; font-family: 'DM Mono', monospace;
+}
+.score-pill-1 { background: var(--red-light);   color: var(--red-text); }
+.score-pill-2 { background: var(--amber-light);  color: var(--amber-text); }
+.score-pill-3 { background: var(--green-light);  color: var(--green-text); }
+</style>
+
+<script>
+/* ── Employees page state ──────────────────────────────────── */
+let empView       = 'grid';
+let empSortState  = { col:'name', asc:true };
+let filteredEmps  = [];
+
+const DIV_COLORS = {
+  Maintenance:'#6477F5', Operation:'#34D27B', Safety:'#F05C5C',
+  Engineering:'#FBBF24', HR:'#A78BFA', Finance:'#22D3EE',
+  Logistics:'#FB923C',   OPERASI:'#34D27B',  PEMELIHARAAN:'#6477F5',
+  ENJINIRING:'#FBBF24',  ADMINISTRASI:'#A78BFA', K3:'#F05C5C'
+};
+function divColor(div) { return DIV_COLORS[div] || '#8B92AB'; }
+
+/* ── Load / Filter ─────────────────────────────────────────── */
+function loadEmployees() {
+  if (APP.employees.length > 0) { populateEmpFilters(); filterEmployees(); return; }
+  google.script.run
+    .withSuccessHandler(data => {
+      if (data.error) { showToast(data.error, 'error'); return; }
+      APP.employees = data;
+      populateEmpFilters();
+      filterEmployees();
+    })
+    .withFailureHandler(err => showToast(err.message, 'error'))
+    .getEmployees();
+}
+
+function populateEmpFilters() {
+  const divs = [...new Set(APP.employees.map(e => e.division).filter(Boolean))].sort();
+  const sel  = document.getElementById('filterEmpDivision');
+  const cur  = sel.value;
+  sel.innerHTML = '<option value="">All Divisions</option>' +
+    divs.map(d => `<option>${esc(d)}</option>`).join('');
+  if (cur) sel.value = cur;
+}
+
+function filterEmployees() {
+  const search   = document.getElementById('empSearch').value.toLowerCase();
+  const division = document.getElementById('filterEmpDivision').value;
+  const status   = document.getElementById('filterEmpStatus').value;
+  filteredEmps   = APP.employees.filter(e => {
+    const ms = !search || [e.name,e.division,e.position,e.id].some(v => v && v.toLowerCase().includes(search));
+    return ms && (!division || e.division===division) && (!status || e.status===status);
+  });
+  filteredEmps = sortTable(filteredEmps, empSortState.col, empSortState.asc);
+  renderEmployees(filteredEmps);
+  document.getElementById('empCount').textContent =
+    `${APP.employees.length} employees · ${filteredEmps.length} shown · klik nama untuk profil`;
+}
+
+function clearEmpFilters() {
+  ['empSearch','filterEmpDivision','filterEmpStatus'].forEach(id => document.getElementById(id).value = '');
+  filterEmployees();
+}
+
+function sortEmpTable(col) {
+  empSortState.asc = empSortState.col===col ? !empSortState.asc : true;
+  empSortState.col = col;
+  filterEmployees();
+}
+
+function setEmpView(view) {
+  empView = view;
+  document.getElementById('empGridView').style.display   = view==='grid'  ? '' : 'none';
+  document.getElementById('empTableView').style.display  = view==='table' ? '' : 'none';
+  const gBtn = document.getElementById('viewGrid'), tBtn = document.getElementById('viewTable');
+  gBtn.style.cssText = view==='grid'
+    ? 'background:var(--accent-light);color:var(--accent-hover);border-color:rgba(100,119,245,.3);'
+    : '';
+  tBtn.style.cssText = view==='table'
+    ? 'background:var(--accent-light);color:var(--accent-hover);border-color:rgba(100,119,245,.3);'
+    : '';
+  renderEmployees(filteredEmps);
+}
+
+/* ── Render ────────────────────────────────────────────────── */
+function renderEmployees(data) {
+  const certMap = {};
+  APP.certifications.forEach(c => { certMap[c.employeeId] = (certMap[c.employeeId]||0) + 1; });
+
+  const empty = `<div class="empty-state" style="grid-column:1/-1;">
+    <div class="empty-state-icon">👤</div>
+    <div class="empty-state-title">No employees found</div>
+    <div class="empty-state-text">Try adjusting filters or add a new employee.</div>
+  </div>`;
+
+  if (!data || !data.length) {
+    document.getElementById('empGrid').innerHTML = empty;
+    document.getElementById('empTableBody').innerHTML = `<tr><td colspan="7">${empty}</td></tr>`;
+    return;
+  }
+
+  /* Grid */
+  document.getElementById('empGrid').innerHTML = data.map(e => {
+    const clr = divColor(e.division);
+    const cnt = certMap[e.id] || 0;
+    return `<div class="card emp-card" style="cursor:pointer;transition:box-shadow .15s,transform .15s,border-color .15s;"
+      onclick="openEmpProfile('${esc(e.id)}','${esc(e.name)}')"
+      onmouseenter="this.style.boxShadow='var(--shadow-md)';this.style.transform='translateY(-3px)';this.style.borderColor='var(--border-bright)'"
+      onmouseleave="this.style.boxShadow='';this.style.transform='';this.style.borderColor=''">
+      <div style="height:3px;background:linear-gradient(90deg,${clr},${clr}80);"></div>
+      <div class="card-body" style="padding:16px 18px;">
+        <div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:12px;">
+          <div style="width:42px;height:42px;border-radius:50%;flex-shrink:0;
+            background:${clr}1A;color:${clr};border:1.5px solid ${clr}40;
+            display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;">
+            ${initials(e.name)}</div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-weight:700;font-size:13.5px;color:var(--text-primary);
+              white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(e.name)}</div>
+            <div style="font-size:11.5px;color:var(--text-muted);margin-top:1px;">${esc(e.position)}</div>
+          </div>
+          ${getStatusBadge(e.status)}
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:7px;border-top:1px solid var(--border);padding-top:11px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:12px;color:var(--text-muted);">Division</span>
+            <span style="font-size:12px;font-weight:600;color:${clr};background:${clr}18;
+              padding:2px 9px;border-radius:99px;">${esc(e.division)}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:12px;color:var(--text-muted);">ID</span>
+            <span class="mono">${esc(e.id)}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:12px;color:var(--text-muted);">Certifications</span>
+            <span style="font-size:15px;font-weight:800;color:var(--accent-hover);">${cnt}</span>
+          </div>
+        </div>
+
+        <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);
+          display:flex;align-items:center;gap:6px;color:var(--accent-hover);
+          font-size:12px;font-weight:600;">
+          <span>📄</span> Lihat Profil Lengkap
+          <span style="margin-left:auto;">→</span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  /* Table */
+  document.getElementById('empTableBody').innerHTML = data.map(e => {
+    const cnt = certMap[e.id] || 0;
+    return `<tr>
+      <td><span class="mono">${esc(e.id)}</span></td>
+      <td>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="avatar">${initials(e.name)}</div>
+          <span style="font-weight:600;color:var(--accent-hover);cursor:pointer;text-decoration:underline;text-decoration-color:rgba(100,119,245,.3);"
+            onclick="openEmpProfile('${esc(e.id)}','${esc(e.name)}')">${esc(e.name)}</span>
+        </div>
+      </td>
+      <td>${esc(e.division)}</td>
+      <td style="color:var(--text-secondary);">${esc(e.position)}</td>
+      <td>${getStatusBadge(e.status)}</td>
+      <td style="text-align:center;">
+        <span style="font-weight:700;color:var(--accent-hover);">${cnt}</span>
+        <span style="color:var(--text-muted);font-size:12px;"> certs</span>
+      </td>
+      <td style="text-align:center;">
+        <button class="btn btn-ghost btn-sm" onclick="openEmpProfile('${esc(e.id)}','${esc(e.name)}')">
+          👤 Profil
+        </button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+/* ── Submit Add Employee ───────────────────────────────────── */
+function submitAddEmployee() {
+  const name     = document.getElementById('empName').value.trim();
+  const division = document.getElementById('empDivision').value;
+  const position = document.getElementById('empPosition').value.trim();
+  const status   = document.getElementById('empStatus').value;
+  if (!name||!division||!position) { showToast('Please fill in all required fields.', 'error'); return; }
+  const btn = document.getElementById('addEmpBtn');
+  btn.disabled = true; btn.textContent = 'Adding...';
+  google.script.run
+    .withSuccessHandler(res => {
+      btn.disabled = false; btn.textContent = 'Add Employee';
+      if (res.error) { showToast(res.error, 'error'); return; }
+      showToast(`Employee ${res.id} added!`, 'success');
+      closeModal('addEmpModal');
+      ['empName','empDivision','empPosition'].forEach(id => document.getElementById(id).value='');
+      APP.employees = []; loadEmployees();
+    })
+    .withFailureHandler(err => { btn.disabled=false; btn.textContent='Add Employee'; showToast(err.message,'error'); })
+    .addEmployee({name, division, position, status});
+}
+
+/* ══════════════════════════════════════════════════════════════
+   EMPLOYEE PROFILE PANEL
+   ══════════════════════════════════════════════════════════ */
+function openEmpProfile(id, name) {
+  // Show overlay + panel
+  const overlay = document.getElementById('empProfileOverlay');
+  const panel   = document.getElementById('empProfilePanel');
+  overlay.style.opacity        = '1';
+  overlay.style.pointerEvents  = 'all';
+  panel.style.transform        = 'translateX(0)';
+
+  // Reset to loading state
+  document.getElementById('empPanelHeaderLoading').style.display  = '';
+  document.getElementById('empPanelHeaderContent').style.display  = 'none';
+  document.getElementById('empPanelLoading').style.display        = '';
+  document.getElementById('empPanelContent').style.display        = 'none';
+
+  // Fetch
+  google.script.run
+    .withSuccessHandler(res => {
+      if (res.error) { showToast(res.error, 'error'); closeEmpProfile(); return; }
+      renderEmpProfile(res.profile);
+    })
+    .withFailureHandler(err => { showToast(err.message, 'error'); closeEmpProfile(); })
+    .getEmployeeProfile(id, name);
+}
+
+function closeEmpProfile() {
+  const overlay = document.getElementById('empProfileOverlay');
+  const panel   = document.getElementById('empProfilePanel');
+  overlay.style.opacity       = '0';
+  overlay.style.pointerEvents = 'none';
+  panel.style.transform       = 'translateX(100%)';
+}
+
+/* ── Render Profile ────────────────────────────────────────── */
+function renderEmpProfile(p) {
+  const emp = APP.employees.find(e => e.id === p.employeeId) || {};
+  const clr = divColor(emp.division || '');
+
+  // Header
+  document.getElementById('empPanelAvatar').textContent = initials(p.name);
+  document.getElementById('empPanelAvatar').style.background   = clr + '20';
+  document.getElementById('empPanelAvatar').style.color        = clr;
+  document.getElementById('empPanelAvatar').style.borderColor  = clr + '50';
+  document.getElementById('empPanelName').textContent          = p.name;
+  document.getElementById('empPanelStatusBadge').innerHTML     = getStatusBadge(emp.status || 'Active');
+  document.getElementById('empPanelPosition').textContent      = emp.position || '—';
+  document.getElementById('empPanelId').textContent            = p.employeeId;
+  const divSpan = document.getElementById('empPanelDivision');
+  divSpan.textContent       = emp.division || '—';
+  divSpan.style.background  = clr + '1A';
+  divSpan.style.color       = clr;
+
+  document.getElementById('empPanelHeaderLoading').style.display = 'none';
+  document.getElementById('empPanelHeaderContent').style.display = '';
+
+  // Build body content
+  const nA   = v => (v && v !== 0) ? v : '—';
+  const pct  = total => total > 0 ? Math.round((p.certActive/total)*100) : 0;
+
+  // Assessment progress bar helper
+  const assessBar = (label, data, idx) => {
+    if (!data) return `
+      <div class="assess-row" style="opacity:.45;">
+        <div style="font-size:13px;font-weight:600;color:var(--text-secondary);">
+          <span style="font-size:11px;color:var(--text-muted);display:block;margin-bottom:2px;">${label}</span>
+          <span style="font-size:12px;color:var(--text-muted);">Belum mengikuti</span>
+        </div>
+        <div style="height:6px;background:var(--border-dark);border-radius:99px;"></div>
+        <span class="badge badge-inactive" style="font-size:10.5px;justify-content:center;min-width:100px;">—</span>
+      </div>`;
+    const maxNilai = 3;
+    const fillPct  = Math.round((data.nilai / maxNilai) * 100);
+    const fillClr  = data.nilai>=2.5 ? 'var(--green)' : data.nilai>=2 ? 'var(--amber)' : 'var(--red)';
+    return `
+      <div class="assess-row" onclick="toggleAssessDetail('assessDetail${idx}')" style="cursor:pointer;">
+        <div>
+          <div style="font-size:10.5px;color:var(--text-muted);margin-bottom:3px;font-weight:500;">${label}</div>
+          <div style="font-size:12.5px;font-weight:700;color:var(--text-primary);">${esc(data.judul)||'—'}</div>
+          <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">${esc(data.tanggal)}</div>
+        </div>
+        <div>
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:5px;">
+            <span style="font-size:11px;color:var(--text-muted);">Assesor 1</span>
+            <div style="flex:1;height:5px;background:var(--border-dark);border-radius:99px;overflow:hidden;">
+              <div style="width:${Math.round((data.rataA1/3)*100)}%;height:100%;background:var(--accent);border-radius:99px;"></div>
+            </div>
+            <span style="font-size:11.5px;font-weight:700;color:var(--accent-hover);min-width:28px;text-align:right;">${data.rataA1.toFixed(1)}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span style="font-size:11px;color:var(--text-muted);">Assesor 2</span>
+            <div style="flex:1;height:5px;background:var(--border-dark);border-radius:99px;overflow:hidden;">
+              <div style="width:${Math.round((data.rataA2/3)*100)}%;height:100%;background:var(--green);border-radius:99px;"></div>
+            </div>
+            <span style="font-size:11.5px;font-weight:700;color:var(--green-text);min-width:28px;text-align:right;">${data.rataA2.toFixed(1)}</span>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
+          ${assessBadgeProfile(data.keterangan)}
+          <span style="font-size:20px;font-weight:900;color:${fillClr};letter-spacing:-.04em;">${data.nilai.toFixed(1)}</span>
+        </div>
+      </div>
+      <!-- Expandable criteria detail -->
+      <div id="assessDetail${idx}" style="display:none;background:var(--bg-elevated);border-bottom:1px solid var(--border);padding:14px 16px 14px 176px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text-muted);margin-bottom:10px;">Detail Kriteria Penilaian</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;">
+          ${criteriaDetail('Pemahaman Konseptual',   data.a1k1, data.a2k1)}
+          ${criteriaDetail('Regulasi & Standarisasi',data.a1k2, data.a2k2)}
+          ${criteriaDetail('Proses Bisnis',          data.a1k3, data.a2k3)}
+          ${criteriaDetail('SOP / IK',               data.a1k4, data.a2k4)}
+          ${criteriaDetail('K3 & Lingkungan',        data.a1k5, data.a2k5)}
+        </div>
+        <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);display:flex;gap:20px;font-size:12px;">
+          <span style="color:var(--text-muted);">Bidang: <strong style="color:var(--text-secondary);">${esc(data.bidang)||'—'}</strong></span>
+          <span style="color:var(--text-muted);">Fungsi: <strong style="color:var(--text-secondary);">${esc(data.fungsi)||'—'}</strong></span>
+          ${data.nid ? `<span style="color:var(--text-muted);">NID: <span class="mono">${esc(data.nid)}</span></span>` : ''}
+        </div>
+      </div>`;
+  };
+
+  const criteriaDetail = (label, s1, s2) => `
+    <div style="display:flex;align-items:center;gap:8px;padding:4px 0;">
+      <span style="font-size:12px;color:var(--text-secondary);flex:1;">${label}</span>
+      ${scorePill(s1)} <span style="font-size:10px;color:var(--text-muted);">A1</span>
+      ${scorePill(s2)} <span style="font-size:10px;color:var(--text-muted);">A2</span>
+    </div>`;
+
+  const scorePill = v => {
+    if (!v) return '<span class="score-pill badge-inactive">—</span>';
+    const n = parseFloat(v);
+    const cls = n>=3 ? 'score-pill-3' : n>=2 ? 'score-pill-2' : 'score-pill-1';
+    return `<span class="score-pill ${cls}">${n}</span>`;
+  };
+
+  // Uji Kompetensi block
+  const ukBlock = () => {
+    const uk = p.ujiKompetensi;
+    if (!uk) return `<div style="padding:16px;text-align:center;color:var(--text-muted);font-size:13px;">
+      Belum mengikuti Uji Kompetensi</div>`;
+    const pct  = Math.min(uk.nilai, 100);
+    const clr  = pct>=70 ? 'var(--green)' : 'var(--red)';
+    const tclr = pct>=70 ? 'var(--green-text)' : 'var(--red-text)';
+    return `<div style="padding:16px 18px;display:flex;align-items:center;gap:18px;">
+      <div style="flex:1;">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+          <span style="font-size:12px;color:var(--text-muted);">Jabatan:</span>
+          <span style="font-size:12.5px;font-weight:600;color:var(--text-primary);">${esc(uk.jabatan)||'—'}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+          <div style="flex:1;height:10px;background:var(--border-dark);border-radius:99px;overflow:hidden;">
+            <div style="width:${pct}%;height:100%;background:${clr};border-radius:99px;transition:width .6s;"></div>
+          </div>
+          <span style="font-size:22px;font-weight:900;color:${tclr};min-width:40px;text-align:right;">${uk.nilai}</span>
+        </div>
+        <div style="font-size:11.5px;color:var(--text-muted);">Threshold: 70 · Bidang: <strong style="color:var(--text-secondary);">${esc(uk.bidang)||'—'}</strong></div>
+      </div>
+      <div>${assessBadgeProfile(uk.keterangan)}</div>
+    </div>`;
+  };
+
+  // Overall competency score
+  const overallBlock = () => {
+    const assessVals = [p.assesment1, p.assesment2, p.assesment3].filter(Boolean).map(a => a.nilai);
+    const ukVal      = p.ujiKompetensi ? p.ujiKompetensi.nilai / 100 * 3 : null;
+    const allVals    = ukVal ? [...assessVals, ukVal] : assessVals;
+    if (!allVals.length) return '';
+    const avg = allVals.reduce((s,v)=>s+v,0) / allVals.length;
+    const avgPct  = Math.round((avg/3)*100);
+    const avgClr  = avg>=2.5 ? 'var(--green)' : avg>=2 ? 'var(--amber)' : 'var(--red)';
+    return `<div style="background:var(--bg-elevated);border:1px solid var(--border);
+      border-radius:var(--radius-md);padding:16px 18px;margin-bottom:18px;
+      display:flex;align-items:center;gap:18px;">
+      <div style="width:70px;height:70px;border-radius:50%;flex-shrink:0;
+        background:conic-gradient(${avgClr} 0% ${avgPct}%,var(--border-dark) ${avgPct}% 100%);
+        display:flex;align-items:center;justify-content:center;position:relative;">
+        <div style="width:54px;height:54px;border-radius:50%;background:var(--bg-elevated);
+          display:flex;align-items:center;justify-content:center;flex-direction:column;">
+          <span style="font-size:17px;font-weight:900;color:${avgClr};line-height:1;">${avgPct}%</span>
+        </div>
+      </div>
+      <div>
+        <div style="font-size:14px;font-weight:700;color:var(--text-primary);margin-bottom:4px;">Overall Competency Score</div>
+        <div style="font-size:12.5px;color:var(--text-muted);">Rata-rata dari ${allVals.length} assessment · Nilai: <strong style="color:${avgClr};">${avg.toFixed(2)} / 3.00</strong></div>
+        <div style="margin-top:8px;">${assessBadgeProfile(avg>=2.5?'KOMPETEN':avg>=2?'CUKUP KOMPETEN':'BELUM KOMPETEN')}</div>
+      </div>
+    </div>`;
+  };
+
+  // Certifications table
+  const certBlock = () => {
+    if (!p.certifications.length) return `<div style="padding:20px;text-align:center;color:var(--text-muted);font-size:13px;">
+      Tidak ada data sertifikasi</div>`;
+    return p.certifications.map(c => {
+      const d    = daysUntil(c.expireDateRaw);
+      const hint = d!==null ? (d<0
+        ? `<span style="font-size:11px;color:var(--red-text);">Expired ${Math.abs(d)}d ago</span>`
+        : d<=90 ? `<span style="font-size:11px;color:var(--amber-text);">in ${d}d</span>` : '') : '';
+      const fileBtn = c.fileUrl
+        ? `<a href="${c.fileUrl}" target="_blank" class="btn-link" style="font-size:11.5px;">📎</a>` : '—';
+      return `<div style="display:grid;grid-template-columns:1fr auto auto auto;align-items:center;
+        gap:12px;padding:11px 16px;border-bottom:1px solid var(--border);transition:background .15s;"
+        onmouseenter="this.style.background='var(--bg-hover)'" onmouseleave="this.style.background=''">
+        <div>
+          <div style="font-weight:600;font-size:13px;color:var(--text-primary);">${esc(c.certName)}</div>
+          <div class="mono" style="margin-top:2px;">${esc(c.certNumber)}</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:12px;color:var(--text-secondary);">${c.issueDate||'—'}</div>
+          <div style="font-size:11.5px;color:var(--text-muted);">issued</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:12px;color:var(--text-secondary);">${c.expireDate||'—'}</div>
+          ${hint}
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">${getStatusBadge(c.status)} ${fileBtn}</div>
+      </div>`;
+    }).join('');
+  };
+
+  const html = `
+    ${overallBlock()}
+
+    <!-- Mini stats row -->
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px;">
+      <div class="emp-mini-stat">
+        <div class="emp-mini-stat-val" style="color:var(--accent-hover);">${p.certTotal}</div>
+        <div class="emp-mini-stat-label">Total Sertifikasi</div>
+      </div>
+      <div class="emp-mini-stat">
+        <div class="emp-mini-stat-val" style="color:var(--green-text);">${p.certActive}</div>
+        <div class="emp-mini-stat-label">Active</div>
+      </div>
+      <div class="emp-mini-stat">
+        <div class="emp-mini-stat-val" style="color:var(--amber-text);">${p.certExpiringSoon}</div>
+        <div class="emp-mini-stat-label">Expiring Soon</div>
+      </div>
+      <div class="emp-mini-stat">
+        <div class="emp-mini-stat-val" style="color:var(--red-text);">${p.certExpired}</div>
+        <div class="emp-mini-stat-label">Expired</div>
+      </div>
+    </div>
+
+    <!-- Assessment Section -->
+    <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;
+      color:var(--text-muted);margin-bottom:8px;">📊 Hasil Assessment Kompetensi</div>
+    <div class="card" style="margin-bottom:18px;overflow:hidden;">
+      <div style="display:grid;align-items:center;
+        grid-template-columns:160px 1fr auto;gap:14px;padding:10px 16px;
+        background:var(--bg-elevated);border-bottom:1px solid var(--border);">
+        <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text-muted);">Assessment</div>
+        <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text-muted);">Skor Assesor 1 &amp; 2 ·  <em style="font-weight:400;">klik untuk detail kriteria</em></div>
+        <div style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--text-muted);min-width:100px;text-align:right;">Status</div>
+      </div>
+      ${assessBar('Assessment 1',          p.assesment1, 1)}
+      ${assessBar('Assessment 2',          p.assesment2, 2)}
+      ${assessBar('Assessment Internal 3', p.assesment3, 3)}
+    </div>
+
+    <!-- Uji Kompetensi -->
+    <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;
+      color:var(--text-muted);margin-bottom:8px;">🏆 Uji Kompetensi</div>
+    <div class="card" style="margin-bottom:18px;overflow:hidden;">
+      ${ukBlock()}
+    </div>
+
+    <!-- Certifications -->
+    <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;
+      color:var(--text-muted);margin-bottom:8px;">📜 Sertifikasi (${p.certTotal})</div>
+    <div class="card" style="overflow:hidden;">
+      <div style="display:grid;grid-template-columns:1fr auto auto auto;gap:12px;
+        padding:9px 16px;background:var(--bg-elevated);border-bottom:1px solid var(--border);">
+        <div style="font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--text-muted);">Nama Sertifikasi</div>
+        <div style="font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--text-muted);">Issue Date</div>
+        <div style="font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--text-muted);">Expire Date</div>
+        <div style="font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--text-muted);">Status</div>
+      </div>
+      ${certBlock()}
+    </div>`;
+
+  document.getElementById('empPanelLoading').style.display  = 'none';
+  document.getElementById('empPanelContent').style.display  = '';
+  document.getElementById('empPanelContent').innerHTML       = html;
+}
+
+function toggleAssessDetail(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.style.display = el.style.display === 'none' ? '' : 'none';
+}
+
+function assessBadgeProfile(ket) {
+  if (!ket) return '<span class="badge badge-inactive">—</span>';
+  const k = ket.toUpperCase();
+  if (k==='KOMPETEN')       return '<span class="badge badge-active">KOMPETEN</span>';
+  if (k==='CUKUP KOMPETEN') return '<span class="badge badge-expiring">CUKUP KOMPETEN</span>';
+  if (k==='BELUM KOMPETEN') return '<span class="badge badge-expired">BELUM KOMPETEN</span>';
+  if (k==='TIDAK KOMPETEN') return '<span class="badge badge-expired">TIDAK KOMPETEN</span>';
+  return `<span class="badge badge-inactive">${esc(ket)}</span>`;
+}
+</script>

@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>HR Certification Monitoring System</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <?!= include('style'); ?>
+  <style>
+    /* ── Auth Gate ─── */
+    #authGate {
+      position: fixed; inset: 0; z-index: 9999;
+      background: #0C0E14;
+      display: flex; align-items: center; justify-content: center;
+      flex-direction: column; gap: 16px;
+      transition: opacity .4s ease;
+    }
+    #authGate.fade-out { opacity: 0; pointer-events: none; }
+    .auth-spinner {
+      width: 40px; height: 40px;
+      border: 3px solid rgba(100,119,245,.2);
+      border-top-color: #6477F5;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Login Screen (inside index) ─── */
+    #loginScreen {
+      position: fixed; inset: 0; z-index: 1000;
+      background: #0C0E14;
+      display: none; align-items: center; justify-content: center;
+      padding: 20px;
+      background-image:
+        radial-gradient(ellipse 60% 50% at 20% 0%, rgba(100,119,245,.09) 0%, transparent 55%),
+        radial-gradient(ellipse 50% 40% at 80% 100%, rgba(167,139,250,.06) 0%, transparent 55%);
+    }
+    #loginScreen.show { display: flex; }
+    #loginScreen::before {
+      content:''; position:absolute; inset:0; pointer-events:none;
+      background-image:
+        linear-gradient(rgba(100,119,245,.03) 1px,transparent 1px),
+        linear-gradient(90deg,rgba(100,119,245,.03) 1px,transparent 1px);
+      background-size: 52px 52px;
+    }
+    /* ── View-only ribbon ─── */
+    .view-only-ribbon {
+      display: none;
+      background: linear-gradient(135deg,rgba(251,191,36,.08),rgba(251,191,36,.04));
+      border-bottom: 1px solid rgba(251,191,36,.2);
+      padding: 6px 24px; font-size: 12px; color: #FCD34D;
+      text-align: center; font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══ AUTH GATE (shows while validating session) ═══════════ -->
+<div id="authGate">
+  <div style="width:44px;height:44px;background:linear-gradient(135deg,#6477F5,#8B5CF6);
+    border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;
+    box-shadow:0 8px 32px rgba(100,119,245,.4),0 0 0 1px rgba(100,119,245,.3);">⚡</div>
+  <div class="auth-spinner"></div>
+  <div style="font-family:'DM Sans',sans-serif;font-size:13px;color:rgba(78,86,115,.7);">Memverifikasi sesi...</div>
+</div>
+
+<!-- ══ LOGIN SCREEN ════════════════════════════════════════════ -->
+<div id="loginScreen">
+  <div style="width:100%;max-width:440px;position:relative;z-index:1;">
+
+    <!-- Brand -->
+    <div style="text-align:center;margin-bottom:32px;">
+      <div style="width:56px;height:56px;margin:0 auto 14px;
+        background:linear-gradient(135deg,#6477F5 0%,#8B5CF6 100%);border-radius:16px;
+        display:flex;align-items:center;justify-content:center;font-size:24px;
+        box-shadow:0 8px 32px rgba(100,119,245,.35),0 0 0 1px rgba(100,119,245,.3);">⚡</div>
+      <div style="font-family:'DM Sans',sans-serif;font-size:20px;font-weight:800;color:#E8EBF4;letter-spacing:-.03em;">HR CertSystem</div>
+      <div style="font-family:'DM Sans',sans-serif;font-size:13px;color:#4E5673;margin-top:4px;">PLN Nusantara Power · Sistem Monitoring Sertifikasi</div>
+    </div>
+
+    <!-- Card -->
+    <div style="background:#13151E;border:1px solid #2F3348;border-radius:18px;
+      box-shadow:0 24px 80px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.04);overflow:hidden;">
+
+      <!-- Role Tabs -->
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid #242739;">
+        <button id="ltAdmin"   class="login-tab lt-active" onclick="selectLoginRole('admin',this)"
+          style="padding:14px 8px;text-align:center;cursor:pointer;border:none;background:none;
+            font-family:'DM Sans',sans-serif;color:#8B92AB;position:relative;
+            border-right:1px solid #242739;transition:background .15s,color .15s;">
+          <span style="font-size:18px;display:block;margin-bottom:4px;">🛡️</span>
+          <span style="font-size:11.5px;font-weight:600;display:block;">Admin</span>
+          <span style="font-size:10px;color:#4E5673;display:block;margin-top:2px;">Full access</span>
+          <span class="lt-bar" style="position:absolute;bottom:-1px;left:0;right:0;height:2px;border-radius:99px;background:#6477F5;transform:scaleX(1);transition:transform .2s;"></span>
+        </button>
+        <button id="ltMgmt" class="login-tab" onclick="selectLoginRole('management',this)"
+          style="padding:14px 8px;text-align:center;cursor:pointer;border:none;background:none;
+            font-family:'DM Sans',sans-serif;color:#8B92AB;position:relative;
+            border-right:1px solid #242739;transition:background .15s,color .15s;">
+          <span style="font-size:18px;display:block;margin-bottom:4px;">📊</span>
+          <span style="font-size:11.5px;font-weight:600;display:block;">Manajemen</span>
+          <span style="font-size:10px;color:#4E5673;display:block;margin-top:2px;">View only</span>
+          <span class="lt-bar" style="position:absolute;bottom:-1px;left:0;right:0;height:2px;border-radius:99px;background:#FBBF24;transform:scaleX(0);transition:transform .2s;"></span>
+        </button>
+        <button id="ltEmp" class="login-tab" onclick="selectLoginRole('employee',this)"
+          style="padding:14px 8px;text-align:center;cursor:pointer;border:none;background:none;
+            font-family:'DM Sans',sans-serif;color:#8B92AB;position:relative;
+            transition:background .15s,color .15s;">
+          <span style="font-size:18px;display:block;margin-bottom:4px;">👤</span>
+          <span style="font-size:11.5px;font-weight:600;display:block;">Karyawan</span>
+          <span style="font-size:10px;color:#4E5673;display:block;margin-top:2px;">Data sendiri</span>
+          <span class="lt-bar" style="position:absolute;bottom:-1px;left:0;right:0;height:2px;border-radius:99px;background:#34D27B;transform:scaleX(0);transition:transform .2s;"></span>
+        </button>
+      </div>
+
+      <!-- Form -->
+      <div style="padding:26px 26px 22px;">
+        <div id="loginTitle" style="font-family:'DM Sans',sans-serif;font-size:15.5px;font-weight:700;color:#E8EBF4;margin-bottom:4px;">Selamat Datang, Admin</div>
+        <div id="loginHint"  style="font-family:'DM Sans',sans-serif;font-size:12px;color:#4E5673;margin-bottom:20px;line-height:1.5;">
+          Akses penuh ke semua fitur sistem.</div>
+
+        <!-- Error -->
+        <div id="loginErr" style="display:none;background:rgba(240,92,92,.08);border:1px solid rgba(240,92,92,.25);
+          border-radius:8px;padding:9px 13px;font-family:'DM Sans',sans-serif;font-size:12.5px;color:#F87171;
+          margin-bottom:14px;"></div>
+
+        <!-- Setup Required Banner -->
+        <div id="setupBanner" style="display:none;background:rgba(251,191,36,.07);
+          border:1px solid rgba(251,191,36,.25);border-radius:8px;padding:12px 14px;
+          font-family:'DM Sans',sans-serif;font-size:12.5px;color:#FCD34D;margin-bottom:14px;line-height:1.6;">
+          <div style="font-weight:700;margin-bottom:6px;">⚠️ Setup diperlukan</div>
+          <div id="setupBannerMsg" style="margin-bottom:10px;color:#FBBF24;opacity:.85;">Sheet USERS belum ada.</div>
+          <button id="setupBtn" onclick="runFirstTimeSetup()"
+            style="background:linear-gradient(135deg,#D97706,#FBBF24);color:#0C0E14;
+              border:none;border-radius:6px;padding:8px 16px;font-family:'DM Sans',sans-serif;
+              font-size:12.5px;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:7px;width:100%;">
+            <span id="setupBtnIcon">🌱</span>
+            <span id="setupBtnTxt">Setup Pertama — Buat User Default</span>
+          </button>
+        </div>
+
+        <!-- Username -->
+        <div style="margin-bottom:14px;">
+          <label style="font-family:'DM Sans',sans-serif;font-size:11.5px;font-weight:600;color:#8B92AB;letter-spacing:.02em;display:block;margin-bottom:6px;">Username</label>
+          <div style="position:relative;">
+            <span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:14px;pointer-events:none;">👤</span>
+            <input id="lgUser" type="text" placeholder="Masukkan username..."
+              style="width:100%;background:#1A1D29;border:1px solid #2F3348;border-radius:8px;
+                padding:11px 12px 11px 38px;font-family:'DM Sans',sans-serif;font-size:13.5px;
+                color:#E8EBF4;outline:none;color-scheme:dark;transition:border-color .15s,box-shadow .15s;"
+              onfocus="this.style.borderColor='#6477F5';this.style.boxShadow='0 0 0 3px rgba(100,119,245,.12)'"
+              onblur="this.style.borderColor='#2F3348';this.style.boxShadow='none'"
+              onkeydown="if(event.key==='Enter')document.getElementById('lgPass').focus()"/>
+          </div>
+        </div>
+        <!-- Password -->
+        <div style="margin-bottom:20px;">
+          <label style="font-family:'DM Sans',sans-serif;font-size:11.5px;font-weight:600;color:#8B92AB;letter-spacing:.02em;display:block;margin-bottom:6px;">Password</label>
+          <div style="position:relative;">
+            <span style="position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:14px;pointer-events:none;">🔒</span>
+            <input id="lgPass" type="password" placeholder="Masukkan password..."
+              style="width:100%;background:#1A1D29;border:1px solid #2F3348;border-radius:8px;
+                padding:11px 38px 11px 38px;font-family:'DM Sans',sans-serif;font-size:13.5px;
+                color:#E8EBF4;outline:none;color-scheme:dark;transition:border-color .15s,box-shadow .15s;"
+              onfocus="this.style.borderColor='#6477F5';this.style.boxShadow='0 0 0 3px rgba(100,119,245,.12)'"
+              onblur="this.style.borderColor='#2F3348';this.style.boxShadow='none'"
+              onkeydown="if(event.key==='Enter')doLogin()"/>
+            <button onclick="togglePw()" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);
+              background:none;border:none;cursor:pointer;color:#4E5673;font-size:14px;padding:4px;">👁</button>
+          </div>
+        </div>
+
+        <!-- Submit -->
+        <button id="loginBtn" onclick="doLogin()"
+          style="width:100%;padding:13px;border:none;border-radius:8px;
+            font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer;
+            display:flex;align-items:center;justify-content:center;gap:8px;
+            background:linear-gradient(135deg,#6477F5,#8B5CF6);color:white;
+            box-shadow:0 4px 20px rgba(100,119,245,.35),0 0 0 1px rgba(100,119,245,.4);
+            transition:box-shadow .15s,transform .1s;">
+          <span id="loginBtnTxt">Masuk sebagai Admin</span>
+        </button>
+      </div>
+
+      <!-- Footer -->
+      <div style="padding:12px 26px 16px;border-top:1px solid #242739;
+        display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-family:'DM Sans',sans-serif;font-size:11.5px;color:#4E5673;">HR Certification System</span>
+        <span style="font-family:'DM Mono',monospace;font-size:11px;color:#4E5673;">v2.0.0</span>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══ MAIN APP ════════════════════════════════════════════════ -->
+<div id="appShell" style="display:none;">
+
+  <!-- View-only ribbon for management -->
+  <div class="view-only-ribbon" id="viewOnlyRibbon">
+    📊 Mode Manajemen — Anda hanya dapat melihat data, tidak dapat mengedit atau menambah.
+  </div>
+
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <div class="sidebar-brand-icon">⚡</div>
+      <div class="sidebar-brand-text">
+        <div class="sidebar-brand-name">HR CertSystem</div>
+        <div class="sidebar-brand-sub">PLN Nusantara Power</div>
+      </div>
+    </div>
+
+    <!-- User info card -->
+    <div style="padding:10px 10px 6px;border-bottom:1px solid var(--border);">
+      <div style="display:flex;align-items:center;gap:10px;padding:10px 10px;
+        background:var(--bg-elevated);border:1px solid var(--border-dark);border-radius:var(--radius-md);">
+        <div id="sidebarUserAvatar" class="avatar" style="flex-shrink:0;width:34px;height:34px;">?</div>
+        <div style="flex:1;min-width:0;">
+          <div id="sidebarUserName" style="font-size:12.5px;font-weight:700;color:var(--text-primary);
+            white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">—</div>
+          <div style="display:flex;align-items:center;gap:5px;margin-top:2px;">
+            <span id="sidebarRoleDot" style="width:5px;height:5px;border-radius:50%;flex-shrink:0;"></span>
+            <span id="sidebarUserRole" style="font-size:11px;color:var(--text-muted);">—</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="sidebar-section-label">Main</div>
+      <div class="nav-item active" data-page="dashboard" id="nav-dashboard">
+        <span class="nav-icon">📊</span><span class="nav-label">Dashboard</span>
+      </div>
+      <div class="nav-item" data-page="certifications" id="nav-certifications">
+        <span class="nav-icon">📜</span><span class="nav-label">Certifications</span>
+        <span class="nav-badge" id="expireBadge" style="display:none;">0</span>
+      </div>
+      <div class="nav-item" data-page="assessment" id="nav-assessment">
+        <span class="nav-icon">📋</span><span class="nav-label">Penilaian Assessment</span>
+      </div>
+      <div class="nav-item" data-page="employees" id="nav-employees">
+        <span class="nav-icon">👥</span><span class="nav-label">Employees</span>
+      </div>
+      <div class="nav-item" data-page="myprofile" id="nav-myprofile" style="display:none;">
+        <span class="nav-icon">👤</span><span class="nav-label">Profil Saya</span>
+      </div>
+
+      <div class="sidebar-divider"></div>
+      <div class="sidebar-section-label">Admin</div>
+      <div class="nav-item" data-page="users" id="nav-users">
+        <span class="nav-icon">🔐</span><span class="nav-label">Manajemen User</span>
+      </div>
+      <div class="nav-item admin-only" id="nav-addcert" onclick="openModal('addCertModal');initAddCertModal();">
+        <span class="nav-icon">➕</span><span class="nav-label">Add Certification</span>
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div style="padding:6px 8px;">
+        <div class="nav-item" onclick="openChangeMyPassword()" style="justify-content:flex-start;">
+          <span class="nav-icon">🔑</span><span class="nav-label" style="font-size:12.5px;">Ganti Password</span>
+        </div>
+        <div class="nav-item" onclick="doLogout()" style="justify-content:flex-start;color:var(--red-text);">
+          <span class="nav-icon">🚪</span><span class="nav-label" style="font-size:12.5px;">Keluar</span>
+        </div>
+      </div>
+      <div style="border-top:1px solid var(--border);padding:8px 8px 4px;">
+        <button class="collapse-btn" onclick="toggleSidebar()">
+          <span id="collapseIcon">◀</span><span class="nav-label">Collapse</span>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Wrapper -->
+  <div class="main-wrapper" id="mainWrapper">
+    <header class="topbar">
+      <div>
+        <div class="topbar-title"    id="topbarTitle">Dashboard</div>
+        <div class="topbar-subtitle" id="topbarSubtitle">Overview of certification status</div>
+      </div>
+      <div class="topbar-spacer"></div>
+      <div class="search-bar">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="globalSearch" placeholder="Search..." oninput="handleGlobalSearch(this.value)"/>
+      </div>
+    </header>
+
+    <!-- Pages -->
+    <?!= include('dashboard'); ?>
+    <?!= include('certifications'); ?>
+    <?!= include('assessment'); ?>
+    <?!= include('employees'); ?>
+    <?!= include('users'); ?>
+    <div id="page-myprofile" class="page-content hidden"></div>
+
+    <!-- Modals -->
+    <?!= include('add_certification'); ?>
+  </div>
+</div>
+
+<!-- Change Password Modal (global) -->
+<div class="modal-overlay" id="changeMyPwModal">
+  <div class="modal" style="max-width:400px;">
+    <div class="modal-header">
+      <div><div class="modal-title">Ganti Password</div>
+           <div class="modal-subtitle">Ubah password akun Anda</div></div>
+      <button class="modal-close" onclick="closeModal('changeMyPwModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Password Lama <span class="required">*</span></label>
+        <input class="form-control" id="myOldPw" type="password" placeholder="Password saat ini"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password Baru <span class="required">*</span></label>
+        <input class="form-control" id="myNewPw" type="password" placeholder="Min. 6 karakter"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Konfirmasi Password Baru <span class="required">*</span></label>
+        <input class="form-control" id="myConfirmPw" type="password" placeholder="Ulangi password baru"/>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('changeMyPwModal')">Batal</button>
+      <button class="btn btn-primary" id="changeMyPwBtn" onclick="submitChangeMyPassword()">Simpan Password</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- Global Scripts -->
+<?!= include('script'); ?>
+
+<script>
+/* ══ BOOTSTRAP — Auth Gate ════════════════════════════════════ */
+let _loginRole = 'admin';
+
+// Wait for GAS + DOM to be fully ready before running bootstrap
+window.addEventListener('load', function bootstrap() {
+  // Safety check — should never fire outside GAS, but prevents cryptic errors
+  if (typeof google === 'undefined' || !google.script) {
+    document.getElementById('authGate').innerHTML =
+      '<div style="font-family:DM Sans,sans-serif;color:#F87171;text-align:center;padding:40px;">' +
+      '<div style="font-size:24px;margin-bottom:12px;">⚠️</div>' +
+      '<div style="font-size:14px;font-weight:600;">Buka melalui URL Google Apps Script</div>' +
+      '<div style="font-size:12px;color:#4E5673;margin-top:6px;">Halaman ini hanya bisa diakses lewat deployment GAS.</div>' +
+      '</div>';
+    return;
+  }
+
+  // Read session from sessionStorage
+  const token    = sessionStorage.getItem('HR_TOKEN');
+  const userData = sessionStorage.getItem('HR_USER');
+
+  if (!token || !userData) {
+    hideAuthGate();
+    showLoginScreen();
+    return;
+  }
+
+  // Validate token server-side
+  google.script.run
+    .withSuccessHandler(res => {
+      hideAuthGate();
+      if (!res.valid) {
+        sessionStorage.removeItem('HR_TOKEN');
+        sessionStorage.removeItem('HR_USER');
+        showLoginScreen();
+        return;
+      }
+      APP.session = { token, user: res.user };
+      bootApp();
+    })
+    .withFailureHandler(() => {
+      hideAuthGate();
+      showLoginScreen();
+    })
+    .validateSession(token);
+});
+
+function hideAuthGate() {
+  const gate = document.getElementById('authGate');
+  gate.classList.add('fade-out');
+  setTimeout(() => gate.style.display='none', 400);
+}
+
+function showLoginScreen() {
+  document.getElementById('loginScreen').classList.add('show');
+  setTimeout(() => document.getElementById('lgUser').focus(), 100);
+  // Auto-check if USERS sheet is set up
+  google.script.run
+    .withSuccessHandler(res => {
+      if (res && res.needsSetup) {
+        document.getElementById('setupBanner').style.display = '';
+        document.getElementById('setupBannerMsg').textContent = res.reason || 'Setup diperlukan.';
+      }
+    })
+    .withFailureHandler(() => {})
+    .checkSetupStatus();
+}
+
+function bootApp() {
+  document.getElementById('loginScreen').classList.remove('show');
+  const app = document.getElementById('appShell');
+  app.style.display = '';
+  app.style.animation = 'none';
+
+  // Role-based ribbon
+  if (isMgmt()) {
+    document.getElementById('viewOnlyRibbon').style.display = 'block';
+  }
+
+  // Apply nav/UI for role
+  applyRoleUI();
+
+  // Pre-load employees
+  google.script.run
+    .withSuccessHandler(data => { if(!data.error) APP.employees=data; })
+    .getEmployees();
+
+  // Navigate to default page
+  const role = getRole();
+  if (role === 'employee') {
+    navigateTo('myprofile');
+  } else {
+    navigateTo('dashboard');
+  }
+}
+
+/* ══ LOGIN LOGIC ═════════════════════════════════════════════ */
+const LOGIN_META = {
+  admin:      { title:'Selamat Datang, Admin',    hint:'Akses penuh ke semua fitur sistem.',          btn:'Masuk sebagai Admin',     btnStyle:'background:linear-gradient(135deg,#6477F5,#8B5CF6);color:white;box-shadow:0 4px 20px rgba(100,119,245,.35),0 0 0 1px rgba(100,119,245,.4);' },
+  management: { title:'Login Manajemen',           hint:'Dapat melihat semua data, tidak dapat edit.', btn:'Masuk sebagai Manajemen', btnStyle:'background:linear-gradient(135deg,#D97706,#FBBF24);color:#0C0E14;box-shadow:0 4px 20px rgba(251,191,36,.25);' },
+  employee:   { title:'Login Karyawan',            hint:'Hanya dapat melihat data pribadi sendiri.',   btn:'Masuk sebagai Karyawan',  btnStyle:'background:linear-gradient(135deg,#059669,#34D27B);color:#0C0E14;box-shadow:0 4px 20px rgba(52,210,123,.25);' }
+};
+
+function selectLoginRole(role, btn) {
+  _loginRole = role;
+  document.querySelectorAll('.login-tab').forEach(t => {
+    t.style.background=''; t.style.color='#8B92AB';
+    t.querySelector('.lt-bar').style.transform='scaleX(0)';
+  });
+  btn.style.background='#1A1D29'; btn.style.color='#E8EBF4';
+  btn.querySelector('.lt-bar').style.transform='scaleX(1)';
+  const m=LOGIN_META[role];
+  document.getElementById('loginTitle').textContent   = m.title;
+  document.getElementById('loginHint').textContent    = m.hint;
+  document.getElementById('loginBtnTxt').textContent  = m.btn;
+  document.getElementById('loginBtn').style.cssText   = `width:100%;padding:13px;border:none;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:box-shadow .15s,transform .1s;${m.btnStyle}`;
+  document.getElementById('loginErr').style.display='none';
+}
+
+// Set initial active tab style
+document.getElementById('ltAdmin').style.background='#1A1D29';
+document.getElementById('ltAdmin').style.color='#E8EBF4';
+
+function togglePw(){const i=document.getElementById('lgPass');i.type=i.type==='password'?'text':'password';}
+
+function showLoginError(msg){
+  const el=document.getElementById('loginErr');
+  el.textContent='⚠ '+msg; el.style.display='block';
+  el.style.animation='none'; void el.offsetWidth; el.style.animation='shake .4s ease';
+}
+
+/* ══ FIRST TIME SETUP ════════════════════════════════════════ */
+function runFirstTimeSetup(){
+  const btn=document.getElementById('setupBtn');
+  btn.disabled=true;
+  document.getElementById('setupBtnIcon').textContent='⏳';
+  document.getElementById('setupBtnTxt').textContent='Membuat users...';
+  google.script.run
+    .withSuccessHandler(res=>{
+      btn.disabled=false;
+      if(res.error){
+        document.getElementById('setupBtnIcon').textContent='⚠️';
+        document.getElementById('setupBtnTxt').textContent='Gagal: '+res.error;
+        return;
+      }
+      document.getElementById('setupBannerMsg').textContent='Users berhasil dibuat! Silakan login sekarang.';
+      document.getElementById('setupBtnIcon').textContent='✓';
+      document.getElementById('setupBtnTxt').textContent='Setup selesai — silakan login';
+      document.getElementById('setupBtn').style.background='linear-gradient(135deg,#059669,#34D27B)';
+      // Auto-fill admin credentials hint
+      document.getElementById('lgUser').value='admin';
+      document.getElementById('lgPass').value='admin123';
+      document.getElementById('loginErr').style.display='none';
+    })
+    .withFailureHandler(err=>{
+      btn.disabled=false;
+      document.getElementById('setupBtnIcon').textContent='⚠️';
+      document.getElementById('setupBtnTxt').textContent='Error: '+err.message;
+    })
+    .seedUsersData();
+}
+
+/* ══ LOGIN ═══════════════════════════════════════════════════ */
+function doLogin(){
+  const username = document.getElementById('lgUser').value.trim();
+  const password = document.getElementById('lgPass').value;
+  if(!username || !password){ showLoginError('Username dan password wajib diisi.'); return; }
+
+  const btn = document.getElementById('loginBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<div style="width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:white;border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0;"></div><span>Memverifikasi...</span>';
+
+  google.script.run
+    .withSuccessHandler(res => {
+      btn.disabled = false;
+      btn.innerHTML = '<span id="loginBtnTxt">' + LOGIN_META[_loginRole].btn + '</span>';
+      if(res.error === 'SETUP_REQUIRED'){
+        document.getElementById('loginErr').style.display = 'none';
+        document.getElementById('setupBanner').style.display = '';
+        document.getElementById('setupBannerMsg').textContent = res.message || 'Setup diperlukan.';
+        return;
+      }
+      if(res.error){ showLoginError(res.error); return; }
+      if(res.user.role !== _loginRole){
+        showLoginError('Akun ini adalah role "' + res.user.role + '". Pilih tab yang sesuai.');
+        return;
+      }
+      sessionStorage.setItem('HR_TOKEN', res.token);
+      sessionStorage.setItem('HR_USER',  JSON.stringify(res.user));
+      APP.session = { token: res.token, user: res.user };
+      document.getElementById('loginScreen').classList.remove('show');
+      bootApp();
+    })
+    .withFailureHandler(err => {
+      btn.disabled = false;
+      btn.innerHTML = '<span id="loginBtnTxt">' + LOGIN_META[_loginRole].btn + '</span>';
+      showLoginError(err.message || 'Terjadi kesalahan koneksi.');
+    })
+    .loginUser(username, password);
+}
+
+</script>
+
+<style>
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+</style>
+</body>
+</html>

@@ -1,0 +1,300 @@
+<!-- ══════════════════════════════════════════════════════════
+     USER MANAGEMENT PAGE — Admin only
+     ══════════════════════════════════════════════════════════ -->
+<div id="page-users" class="page-content hidden">
+  <div class="breadcrumb">
+    <span>HR System</span><span class="breadcrumb-sep">›</span>
+    <span class="breadcrumb-current">User Management</span>
+  </div>
+
+  <div class="section-header">
+    <div>
+      <div class="section-title">Manajemen Pengguna</div>
+      <div class="section-subtitle" id="usersCount">Kelola akun login sistem</div>
+    </div>
+    <div style="display:flex;gap:10px;">
+      <button class="btn btn-ghost btn-sm" onclick="refreshUsers()">↻ Refresh</button>
+      <button class="btn btn-primary" onclick="openModal('addUserModal')">+ Tambah User</button>
+    </div>
+  </div>
+
+  <!-- Role legend -->
+  <div style="display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap;">
+    <div style="display:flex;align-items:center;gap:7px;padding:7px 14px;background:var(--bg-surface);
+      border:1px solid var(--border);border-radius:var(--radius-md);font-size:12.5px;">
+      <span style="width:8px;height:8px;border-radius:50%;background:var(--accent);flex-shrink:0;
+        box-shadow:0 0 6px rgba(100,119,245,.7);"></span>
+      <strong style="color:var(--text-primary);">Admin</strong>
+      <span style="color:var(--text-muted);">— Akses penuh + kelola user</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:7px;padding:7px 14px;background:var(--bg-surface);
+      border:1px solid var(--border);border-radius:var(--radius-md);font-size:12.5px;">
+      <span style="width:8px;height:8px;border-radius:50%;background:var(--amber);flex-shrink:0;
+        box-shadow:0 0 6px rgba(251,191,36,.6);"></span>
+      <strong style="color:var(--text-primary);">Management</strong>
+      <span style="color:var(--text-muted);">— View semua data, tanpa edit</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:7px;padding:7px 14px;background:var(--bg-surface);
+      border:1px solid var(--border);border-radius:var(--radius-md);font-size:12.5px;">
+      <span style="width:8px;height:8px;border-radius:50%;background:var(--green);flex-shrink:0;
+        box-shadow:0 0 6px rgba(52,210,123,.6);"></span>
+      <strong style="color:var(--text-primary);">Employee</strong>
+      <span style="color:var(--text-muted);">— Hanya data sendiri</span>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="table-wrapper">
+    <table>
+      <thead><tr>
+        <th>Display Name</th>
+        <th>Username</th>
+        <th>Role</th>
+        <th>Employee ID</th>
+        <th>Status</th>
+        <th style="text-align:center;">Aksi</th>
+      </tr></thead>
+      <tbody id="usersTableBody">
+        <tr><td colspan="6" style="text-align:center;padding:48px;">
+          <div class="spinner" style="margin:0 auto;"></div>
+        </td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Setup hint -->
+  <div style="margin-top:18px;padding:14px 18px;background:var(--bg-elevated);
+    border:1px solid var(--border-dark);border-radius:var(--radius-md);font-size:12.5px;
+    color:var(--text-muted);line-height:1.8;">
+    <span style="font-weight:700;color:var(--text-secondary);">📌 Setup Pertama:</span>
+    Jalankan <strong style="color:var(--amber-text);">Seed Users</strong> dari sidebar untuk membuat akun default.
+    Lalu ubah password melalui tombol <em>Reset PW</em> di atas.
+    Sheet <strong>USERS</strong> harus ada di spreadsheet <code style="background:var(--bg-surface);padding:2px 6px;border-radius:4px;font-family:'DM Mono',monospace;font-size:11px;">HR_CERTIFICATION_DB</code>.
+  </div>
+</div>
+
+<!-- ── Add User Modal ───────────────────────────────────────── -->
+<div class="modal-overlay" id="addUserModal">
+  <div class="modal" style="max-width:480px;">
+    <div class="modal-header">
+      <div><div class="modal-title">Tambah User Baru</div>
+           <div class="modal-subtitle">Buat akun login untuk sistem</div></div>
+      <button class="modal-close" onclick="closeModal('addUserModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Username <span class="required">*</span></label>
+          <input class="form-control" id="newUsername" type="text" placeholder="e.g. andi.pratama"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password <span class="required">*</span></label>
+          <input class="form-control" id="newPassword" type="password" placeholder="Min. 6 karakter"/>
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Display Name <span class="required">*</span></label>
+          <input class="form-control" id="newDisplayName" type="text" placeholder="e.g. Andi Pratama"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Role <span class="required">*</span></label>
+          <select class="form-control" id="newRole" onchange="toggleEmpIdField()">
+            <option value="admin">🛡️ Admin</option>
+            <option value="management">📊 Management</option>
+            <option value="employee" selected>👤 Employee</option>
+          </select>
+        </div>
+        <div class="form-group" id="empIdFieldWrap">
+          <label class="form-label">Employee ID</label>
+          <select class="form-control" id="newEmpId">
+            <option value="">— Pilih karyawan —</option>
+          </select>
+        </div>
+      </div>
+      <!-- Role description -->
+      <div id="roleDescBox" style="margin-top:12px;padding:10px 14px;border-radius:var(--radius-sm);
+        font-size:12.5px;background:var(--bg-elevated);border:1px solid var(--border-dark);
+        color:var(--text-muted);line-height:1.6;"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('addUserModal')">Batal</button>
+      <button class="btn btn-primary" id="addUserBtn" onclick="submitAddUser()">Tambah User</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Reset Password Modal ─────────────────────────────────── -->
+<div class="modal-overlay" id="resetPwModal">
+  <div class="modal" style="max-width:400px;">
+    <div class="modal-header">
+      <div><div class="modal-title">Reset Password</div>
+           <div class="modal-subtitle" id="resetPwSubtitle">Ubah password untuk akun ini</div></div>
+      <button class="modal-close" onclick="closeModal('resetPwModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="resetPwUsername"/>
+      <div class="form-group">
+        <label class="form-label">Password Lama <span class="required">*</span></label>
+        <input class="form-control" id="resetOldPw" type="password" placeholder="Password saat ini"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password Baru <span class="required">*</span></label>
+        <input class="form-control" id="resetNewPw" type="password" placeholder="Password baru"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Konfirmasi Password Baru <span class="required">*</span></label>
+        <input class="form-control" id="resetConfirmPw" type="password" placeholder="Ulangi password baru"/>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('resetPwModal')">Batal</button>
+      <button class="btn btn-primary" id="resetPwBtn" onclick="submitResetPassword()">Simpan Password</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ── Users Page State ──────────────────────────────────────── */
+const ROLE_DESC = {
+  admin:      '🛡️ <strong>Admin</strong> — Akses penuh: dashboard, sertifikasi, assessment, karyawan, dan manajemen user. Dapat menambah, mengubah, dan menghapus semua data.',
+  management: '📊 <strong>Management</strong> — Viewer semua data: dapat melihat dashboard, sertifikasi, assessment, dan karyawan, namun <em>tidak</em> dapat mengubah data.',
+  employee:   '👤 <strong>Employee</strong> — Terbatas pada data pribadi sendiri. Hanya bisa melihat profil, sertifikasi, dan hasil assessment miliknya.'
+};
+
+function loadUsersPage() {
+  refreshUsers();
+  populateNewEmpIdDropdown();
+  toggleEmpIdField();
+  updateRoleDesc();
+}
+
+function refreshUsers() {
+  document.getElementById('usersTableBody').innerHTML =
+    '<tr><td colspan="6" style="text-align:center;padding:48px;"><div class="spinner" style="margin:0 auto;"></div></td></tr>';
+  google.script.run
+    .withSuccessHandler(renderUsersTable)
+    .withFailureHandler(err => showToast(err.message, 'error'))
+    .getUsers();
+}
+
+function renderUsersTable(data) {
+  if (!data || data.error) { showToast(data.error || 'Gagal memuat users', 'error'); return; }
+  document.getElementById('usersCount').textContent = `${data.length} akun terdaftar di sistem`;
+  const ROLE_STYLE = {
+    admin:      { icon:'🛡️', bg:'rgba(100,119,245,.1)',  color:'#7B8DF7', dot:'#6477F5' },
+    management: { icon:'📊', bg:'rgba(251,191,36,.1)',   color:'#FCD34D', dot:'#FBBF24' },
+    employee:   { icon:'👤', bg:'rgba(52,210,123,.1)',   color:'#3EE088', dot:'#34D27B' }
+  };
+  const tbody = document.getElementById('usersTableBody');
+  if (!data.length) {
+    tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state">
+      <div class="empty-state-icon">👤</div>
+      <div class="empty-state-title">Belum ada user</div>
+      <div class="empty-state-text">Klik "Seed Users" di sidebar atau tambah user baru.</div>
+    </div></td></tr>`; return;
+  }
+  tbody.innerHTML = data.map(u => {
+    const rs = ROLE_STYLE[u.role] || ROLE_STYLE.employee;
+    const statusBadge = u.status === 'active'
+      ? `<span class="badge badge-active">Active</span>`
+      : `<span class="badge badge-expired">Inactive</span>`;
+    return `<tr>
+      <td>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="avatar" style="background:${rs.bg};color:${rs.color};border-color:${rs.dot}30;">${initials(u.displayName||u.username)}</div>
+          <span style="font-weight:600;">${esc(u.displayName || u.username)}</span>
+        </div>
+      </td>
+      <td><span class="mono">${esc(u.username)}</span></td>
+      <td>
+        <span style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px;
+          border-radius:99px;font-size:11.5px;font-weight:600;
+          background:${rs.bg};color:${rs.color};">
+          <span style="width:6px;height:6px;border-radius:50%;background:${rs.dot};
+            box-shadow:0 0 5px ${rs.dot}80;"></span>
+          ${rs.icon} ${u.role.charAt(0).toUpperCase()+u.role.slice(1)}
+        </span>
+      </td>
+      <td><span class="mono" style="font-size:12px;">${esc(u.employeeId||'—')}</span></td>
+      <td>${statusBadge}</td>
+      <td style="text-align:center;">
+        <button class="btn btn-ghost btn-sm" style="font-size:11.5px;"
+          onclick="openResetPw('${esc(u.username)}','${esc(u.displayName||u.username)}')">
+          🔑 Reset PW
+        </button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function toggleEmpIdField() {
+  const role  = document.getElementById('newRole').value;
+  const wrap  = document.getElementById('empIdFieldWrap');
+  wrap.style.display = role === 'employee' ? '' : 'none';
+  updateRoleDesc();
+}
+
+function updateRoleDesc() {
+  const role = document.getElementById('newRole').value;
+  document.getElementById('roleDescBox').innerHTML = ROLE_DESC[role] || '';
+}
+
+function populateNewEmpIdDropdown() {
+  const sel = document.getElementById('newEmpId');
+  sel.innerHTML = '<option value="">— Pilih karyawan —</option>' +
+    APP.employees.map(e => `<option value="${esc(e.id)}">${esc(e.name)} (${esc(e.id)})</option>`).join('');
+}
+
+function submitAddUser() {
+  const username    = document.getElementById('newUsername').value.trim();
+  const password    = document.getElementById('newPassword').value;
+  const displayName = document.getElementById('newDisplayName').value.trim();
+  const role        = document.getElementById('newRole').value;
+  const employeeId  = document.getElementById('newEmpId').value;
+  if (!username||!password||!displayName) { showToast('Lengkapi semua field yang wajib.', 'error'); return; }
+  if (password.length < 6) { showToast('Password minimal 6 karakter.', 'error'); return; }
+  if (role === 'employee' && !employeeId) { showToast('Pilih Employee ID untuk role Karyawan.', 'error'); return; }
+  const btn = document.getElementById('addUserBtn');
+  btn.disabled=true; btn.textContent='Menyimpan...';
+  google.script.run
+    .withSuccessHandler(res => {
+      btn.disabled=false; btn.textContent='Tambah User';
+      if(res.error){ showToast(res.error,'error'); return; }
+      showToast('User berhasil ditambahkan!','success');
+      closeModal('addUserModal');
+      ['newUsername','newPassword','newDisplayName'].forEach(id=>document.getElementById(id).value='');
+      document.getElementById('newRole').value='employee';
+      toggleEmpIdField();
+      refreshUsers();
+    })
+    .withFailureHandler(err=>{btn.disabled=false;btn.textContent='Tambah User';showToast(err.message,'error');})
+    .addUser({username, password, role, employeeId, displayName});
+}
+
+function openResetPw(username, displayName) {
+  document.getElementById('resetPwUsername').value     = username;
+  document.getElementById('resetPwSubtitle').textContent = `Reset password untuk: ${displayName}`;
+  ['resetOldPw','resetNewPw','resetConfirmPw'].forEach(id=>document.getElementById(id).value='');
+  openModal('resetPwModal');
+}
+
+function submitResetPassword() {
+  const username  = document.getElementById('resetPwUsername').value;
+  const oldPw     = document.getElementById('resetOldPw').value;
+  const newPw     = document.getElementById('resetNewPw').value;
+  const confirmPw = document.getElementById('resetConfirmPw').value;
+  if (!oldPw||!newPw||!confirmPw) { showToast('Semua field wajib diisi.','error'); return; }
+  if (newPw !== confirmPw)         { showToast('Konfirmasi password tidak cocok.','error'); return; }
+  if (newPw.length < 6)            { showToast('Password baru minimal 6 karakter.','error'); return; }
+  const btn = document.getElementById('resetPwBtn');
+  btn.disabled=true; btn.textContent='Menyimpan...';
+  google.script.run
+    .withSuccessHandler(res=>{
+      btn.disabled=false; btn.textContent='Simpan Password';
+      if(res.error){showToast(res.error,'error');return;}
+      showToast('Password berhasil diubah!','success');
+      closeModal('resetPwModal');
+    })
+    .withFailureHandler(err=>{btn.disabled=false;btn.textContent='Simpan Password';showToast(err.message,'error');})
+    .changePassword(username, oldPw, newPw);
+}
+</script>

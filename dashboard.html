@@ -1,0 +1,142 @@
+<div id="page-dashboard" class="page-content">
+  <div class="breadcrumb"><span>HR System</span><span class="breadcrumb-sep">›</span><span class="breadcrumb-current">Dashboard</span></div>
+
+  <div class="section-header">
+    <div>
+      <div class="section-title">Overview</div>
+      <div class="section-subtitle">Real-time summary of certification status across all divisions</div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;">
+      <button class="btn btn-ghost btn-sm" onclick="refreshDashboard()"><span id="refreshIcon">↻</span> Refresh</button>
+      <button class="btn btn-primary btn-sm" onclick="openModal('addCertModal');initAddCertModal();">+ Add Certification</button>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-grid">
+    <div class="stat-card blue">
+      <div class="stat-icon">📋</div>
+      <div><div class="stat-value" id="statTotal">—</div><div class="stat-label">Total Certifications</div></div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-icon">✓</div>
+      <div><div class="stat-value" id="statActive">—</div><div class="stat-label">Active</div></div>
+    </div>
+    <div class="stat-card amber">
+      <div class="stat-icon">⏰</div>
+      <div><div class="stat-value" id="statExpiring">—</div><div class="stat-label">Expiring within 90 days</div></div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-icon">✕</div>
+      <div><div class="stat-value" id="statExpired">—</div><div class="stat-label">Expired</div></div>
+    </div>
+  </div>
+
+  <!-- Charts Row 1 -->
+  <div class="charts-grid">
+    <div class="card">
+      <div class="card-header"><div><div class="card-title">Status Distribution</div><div class="card-subtitle">Breakdown by certification status</div></div></div>
+      <div class="card-body"><div class="chart-container"><canvas id="pieChart"></canvas></div></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><div><div class="card-title">Certifications by Division</div><div class="card-subtitle">Total count per organizational division</div></div></div>
+      <div class="card-body"><div class="chart-container"><canvas id="divisionChart"></canvas></div></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><div><div class="card-title">By Certificate Type</div><div class="card-subtitle">Most common certification categories</div></div></div>
+      <div class="card-body"><div class="chart-container"><canvas id="certTypeChart"></canvas></div></div>
+    </div>
+    <div class="card chart-wide">
+      <div class="card-header"><div><div class="card-title">Expiration Timeline</div><div class="card-subtitle">Certifications expiring per month (next 12 months)</div></div></div>
+      <div class="card-body"><div class="chart-container tall"><canvas id="timelineChart"></canvas></div></div>
+    </div>
+  </div>
+
+  <!-- Recent Table -->
+  <div class="card">
+    <div class="card-header">
+      <div><div class="card-title">Recent Certifications</div><div class="card-subtitle">Latest 10 records by issue date</div></div>
+      <button class="btn btn-ghost btn-sm" onclick="navigateTo('certifications')">View all →</button>
+    </div>
+    <div class="table-wrapper" style="border:none;box-shadow:none;border-radius:0;">
+      <table>
+        <thead><tr>
+          <th>Employee</th><th>Division</th><th>Certification</th>
+          <th>Issue Date</th><th>Expire Date</th><th>Status</th>
+        </tr></thead>
+        <tbody id="recentTable">
+          <tr><td colspan="6" style="text-align:center;padding:32px;color:var(--text-muted);">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+function loadDashboard() {
+  if (APP.dashboardStats) { renderDashboard(APP.dashboardStats); return; }
+  google.script.run
+    .withSuccessHandler(data => { if(data.error){showToast(data.error,'error');return;} APP.dashboardStats=data; renderDashboard(data); })
+    .withFailureHandler(err => showToast(err.message,'error'))
+    .getDashboardStats();
+}
+
+function refreshDashboard() {
+  APP.dashboardStats = null;
+  const icon = document.getElementById('refreshIcon');
+  icon.style.animation = 'spin .6s linear infinite';
+  setTimeout(() => icon.style.animation='', 1200);
+  loadDashboard();
+}
+
+function renderDashboard(data) {
+  const s = data.summary;
+  animateCounter(document.getElementById('statTotal'),    s.total);
+  animateCounter(document.getElementById('statActive'),   s.active);
+  animateCounter(document.getElementById('statExpiring'), s.expiringSoon);
+  animateCounter(document.getElementById('statExpired'),  s.expired);
+
+  const badge = document.getElementById('expireBadge');
+  const cnt   = s.expiringSoon + s.expired;
+  if (badge) { badge.style.display = cnt > 0 ? '' : 'none'; badge.textContent = cnt; }
+
+  createPieChart('pieChart',['Active','Expiring Soon','Expired'],[s.active,s.expiringSoon,s.expired]);
+
+  const dKeys = Object.keys(data.byDivision), dVals = dKeys.map(k=>data.byDivision[k]);
+  createBarChart('divisionChart', dKeys, dVals, 'Certifications', CC.accent);
+
+  const sorted = Object.entries(data.byCertType).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  createBarChart('certTypeChart', sorted.map(e=>e[0]), sorted.map(e=>e[1]), 'Count', CC.purple);
+
+  createLineChart('timelineChart', Object.keys(data.timeline), Object.values(data.timeline));
+  renderRecentTable(data.recent);
+}
+
+function renderRecentTable(rows) {
+  const tbody = document.getElementById('recentTable');
+  if (!rows||!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state">
+      <div class="empty-state-icon">📋</div>
+      <div class="empty-state-title">No certifications found</div>
+      <div class="empty-state-text">Add your first certification to get started.</div>
+    </div></td></tr>`; return;
+  }
+  tbody.innerHTML = rows.map(c => {
+    const d = daysUntil(c.expireDate);
+    const hint = d!==null ? (d<0 ? `<span style="color:var(--red-text);font-size:11px;">Expired ${Math.abs(d)}d ago</span>`
+                                 : `<span style="color:var(--text-muted);font-size:11px;">in ${d}d</span>`) : '';
+    return `<tr>
+      <td><div style="display:flex;align-items:center;gap:10px;">
+        <div class="avatar">${initials(c.employee)}</div>
+        <div><div style="font-weight:600;font-size:13px;">${esc(c.employee)}</div>
+             <div style="font-size:11px;color:var(--text-muted);">${esc(c.position)}</div></div>
+      </div></td>
+      <td style="font-size:12.5px;">${esc(c.division)}</td>
+      <td><div style="font-weight:500;">${esc(c.certName)}</div><div class="mono">${esc(c.certNumber)}</div></td>
+      <td style="color:var(--text-secondary);">${formatDate(c.issueDate)}</td>
+      <td><div>${formatDate(c.expireDate)}</div>${hint}</td>
+      <td>${getStatusBadge(c.status)}</td>
+    </tr>`;
+  }).join('');
+}
+</script>

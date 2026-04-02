@@ -1,0 +1,280 @@
+<!-- Add Certification Modal -->
+<div class="modal-overlay" id="addCertModal">
+  <div class="modal" style="max-width:540px;">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">Add New Certification</div>
+        <div class="modal-subtitle" id="addCertStepLabel">Step 1 of 2 — Certification Details</div>
+      </div>
+      <button class="modal-close" onclick="closeModal('addCertModal')">✕</button>
+    </div>
+
+    <!-- Step indicators -->
+    <div style="display:flex;align-items:center;gap:0;padding:14px 22px 0;border-bottom:1px solid var(--border);">
+      <div id="step1ind" style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--accent);">
+        <div style="width:22px;height:22px;border-radius:50%;background:var(--accent);color:white;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;">1</div>
+        Details
+      </div>
+      <div style="flex:1;height:1px;background:var(--border);margin:0 10px;"></div>
+      <div id="step2ind" style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--text-muted);">
+        <div id="step2circle" style="width:22px;height:22px;border-radius:50%;background:var(--bg-elevated);border:1.5px solid var(--border-dark);color:var(--text-muted);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;">2</div>
+        Upload
+      </div>
+    </div>
+
+    <!-- Step 1 -->
+    <div id="addCertStep1" class="modal-body">
+      <div class="form-grid">
+        <div class="form-group full">
+          <label class="form-label">Employee <span class="required">*</span></label>
+          <select class="form-control" id="certEmployee">
+            <option value="">Select employee...</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Certificate Name <span class="required">*</span></label>
+          <input class="form-control" id="certName" type="text" placeholder="e.g. K3 Electrical, Forklift Operator..." oninput="filterCertChips(this.value)"/>
+          <div id="certChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
+        </div>
+        <div class="form-group full">
+          <label class="form-label">Certificate Number <span class="required">*</span></label>
+          <input class="form-control" id="certNumber" type="text" placeholder="e.g. K3-2024-001"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Issue Date <span class="required">*</span></label>
+          <input class="form-control" id="certIssueDate" type="date" onchange="updateValidityPreview()"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Expire Date <span class="required">*</span></label>
+          <input class="form-control" id="certExpireDate" type="date" onchange="updateValidityPreview()"/>
+        </div>
+        <div class="form-group full" id="validityPreviewWrap" style="display:none;">
+          <div id="validityPreview" style="padding:10px 14px;border-radius:var(--radius-sm);border:1px solid var(--border-dark);font-size:12.5px;background:var(--bg-elevated);"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 2 -->
+    <div id="addCertStep2" class="modal-body" style="display:none;">
+      <!-- Drive URL option -->
+      <div class="form-group" style="margin-bottom:14px;">
+        <label class="form-label">Paste Google Drive URL (optional)</label>
+        <input class="form-control" id="certDriveUrl" type="url" placeholder="https://drive.google.com/file/..."/>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:10px;margin:12px 0;">
+        <div style="flex:1;height:1px;background:var(--border);"></div>
+        <span style="font-size:12px;color:var(--text-muted);font-weight:500;">OR</span>
+        <div style="flex:1;height:1px;background:var(--border);"></div>
+      </div>
+
+      <!-- File upload -->
+      <div class="file-upload-area" id="dropZone"
+        ondragover="event.preventDefault();this.classList.add('drag-over')"
+        ondragleave="this.classList.remove('drag-over')"
+        ondrop="handleFileDrop(event)">
+        <input type="file" id="certFile" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" onchange="handleFileSelect(event)"/>
+        <div class="upload-icon">📁</div>
+        <div class="upload-label">Drag & drop or click to upload</div>
+        <div class="upload-hint">PDF, JPG, PNG, DOC — max 10 MB</div>
+      </div>
+      <div id="filePreview" style="display:none;" class="upload-preview">
+        <span>📄</span><span id="filePreviewName"></span>
+        <button onclick="clearFile()" style="margin-left:auto;background:none;border:none;cursor:pointer;color:var(--red-text);font-size:13px;">✕</button>
+      </div>
+
+      <!-- Progress -->
+      <div id="uploadProgress" style="display:none;margin-top:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+          <span style="font-size:12px;color:var(--text-secondary);">Uploading...</span>
+          <span id="uploadPct" style="font-size:12px;font-weight:600;color:var(--accent);">0%</span>
+        </div>
+        <div style="height:5px;background:var(--border-dark);border-radius:99px;overflow:hidden;">
+          <div id="uploadBar" style="width:0%;height:100%;background:var(--accent);border-radius:99px;transition:width .3s;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="certBackBtn" onclick="addCertBack()" style="display:none;">← Back</button>
+      <div style="flex:1;"></div>
+      <button class="btn btn-ghost"   onclick="closeModal('addCertModal')">Cancel</button>
+      <button class="btn btn-primary" id="certNextBtn" onclick="addCertNext()">Next →</button>
+      <button class="btn btn-primary" id="certSubmitBtn" onclick="submitAddCert()" style="display:none;">Add Certification</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const CERT_TYPES = [
+  'K3 Electrical','K3 General','K3 Umum','Forklift Operator','Welding',
+  'First Aid','HSE Manager','Supervisor K3','Operator SIO','HR Certification',
+  'ISO 9001','ISO 14001','ISO 45001','OHSAS 18001'
+];
+let selectedCertFile = null;
+
+function initAddCertModal() {
+  // Populate employee dropdown
+  const sel = document.getElementById('certEmployee');
+  const empArr = APP.employees.length ? APP.employees : [];
+  sel.innerHTML = '<option value="">Select employee...</option>' +
+    empArr.map(e => `<option value="${esc(e.id)}">${esc(e.name)} — ${esc(e.division)}</option>`).join('');
+  // Set default dates
+  const today = new Date().toISOString().split('T')[0];
+  const in3y  = new Date(Date.now() + 3*365*24*60*60*1000).toISOString().split('T')[0];
+  document.getElementById('certIssueDate').value  = today;
+  document.getElementById('certExpireDate').value = in3y;
+  updateValidityPreview();
+  renderCertChips('');
+  // Reset steps
+  goToStep(1);
+}
+
+function filterCertChips(val) { renderCertChips(val); }
+
+function renderCertChips(val) {
+  const v       = val.toLowerCase();
+  const filtered = CERT_TYPES.filter(t => !v || t.toLowerCase().includes(v)).slice(0,8);
+  document.getElementById('certChips').innerHTML = filtered.map(t =>
+    `<button onclick="selectCertChip('${esc(t)}')" style="background:var(--bg-elevated);border:1px solid var(--border-dark);border-radius:var(--radius-sm);padding:4px 10px;font-size:12px;font-family:'DM Sans',sans-serif;color:var(--text-secondary);cursor:pointer;transition:all .15s;"
+      onmouseenter="this.style.borderColor='var(--accent)';this.style.color='var(--accent-hover)'"
+      onmouseleave="this.style.borderColor='var(--border-dark)';this.style.color='var(--text-secondary)'">${esc(t)}</button>`
+  ).join('');
+}
+
+function selectCertChip(name) {
+  document.getElementById('certName').value = name;
+  renderCertChips(name);
+}
+
+function updateValidityPreview() {
+  const issue  = document.getElementById('certIssueDate').value;
+  const expire = document.getElementById('certExpireDate').value;
+  const wrap   = document.getElementById('validityPreviewWrap');
+  const box    = document.getElementById('validityPreview');
+  if (!issue||!expire) { wrap.style.display='none'; return; }
+  wrap.style.display='';
+  const days   = Math.ceil((new Date(expire)-new Date(issue))/86400000);
+  const dLeft  = Math.ceil((new Date(expire)-new Date())/86400000);
+  let statusTxt, statusColor;
+  if (dLeft<0)    { statusTxt='Expired'; statusColor='var(--red-text)'; }
+  else if(dLeft<=90){ statusTxt='Expiring Soon'; statusColor='var(--amber-text)'; }
+  else             { statusTxt='Active'; statusColor='var(--green-text)'; }
+  box.innerHTML = `<span style="color:var(--text-muted);">Validity:</span> <strong style="color:var(--text-primary);">${days} days</strong>
+    &nbsp;·&nbsp; <span style="color:var(--text-muted);">Status on save:</span>
+    <strong style="color:${statusColor};">${statusTxt}</strong>`;
+}
+
+function goToStep(n) {
+  document.getElementById('addCertStep1').style.display   = n===1 ? '' : 'none';
+  document.getElementById('addCertStep2').style.display   = n===2 ? '' : 'none';
+  document.getElementById('certNextBtn').style.display    = n===1 ? '' : 'none';
+  document.getElementById('certSubmitBtn').style.display  = n===2 ? '' : 'none';
+  document.getElementById('certBackBtn').style.display    = n===2 ? '' : 'none';
+  document.getElementById('addCertStepLabel').textContent = n===1
+    ? 'Step 1 of 2 — Certification Details' : 'Step 2 of 2 — Attach Document';
+  // Step indicators
+  const s2c = document.getElementById('step2circle'), s2i = document.getElementById('step2ind');
+  if (n===2) {
+    s2c.style.cssText = 'width:22px;height:22px;border-radius:50%;background:var(--accent);color:white;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;';
+    s2i.style.color   = 'var(--accent)';
+  } else {
+    s2c.style.cssText = 'width:22px;height:22px;border-radius:50%;background:var(--bg-elevated);border:1.5px solid var(--border-dark);color:var(--text-muted);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;';
+    s2i.style.color   = 'var(--text-muted)';
+  }
+}
+
+function addCertNext() {
+  const employee = document.getElementById('certEmployee').value;
+  const name     = document.getElementById('certName').value.trim();
+  const number   = document.getElementById('certNumber').value.trim();
+  const issue    = document.getElementById('certIssueDate').value;
+  const expire   = document.getElementById('certExpireDate').value;
+  if (!employee||!name||!number||!issue||!expire) {
+    showToast('Please fill in all required fields.','error'); return;
+  }
+  if (new Date(expire)<=new Date(issue)) {
+    showToast('Expire date must be after issue date.','error'); return;
+  }
+  goToStep(2);
+}
+
+function addCertBack() { goToStep(1); }
+
+function handleFileSelect(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  if (file.size > 10*1024*1024) { showToast('File too large. Max 10 MB.','error'); return; }
+  selectedCertFile = file;
+  document.getElementById('filePreview').style.display     = '';
+  document.getElementById('filePreviewName').textContent   = file.name + ` (${(file.size/1024/1024).toFixed(1)} MB)`;
+}
+
+function handleFileDrop(event) {
+  event.preventDefault();
+  document.getElementById('dropZone').classList.remove('drag-over');
+  const file = event.dataTransfer.files[0];
+  if (!file) return;
+  if (file.size > 10*1024*1024) { showToast('File too large. Max 10 MB.','error'); return; }
+  selectedCertFile = file;
+  document.getElementById('filePreview').style.display     = '';
+  document.getElementById('filePreviewName').textContent   = file.name + ` (${(file.size/1024/1024).toFixed(1)} MB)`;
+}
+
+function clearFile() {
+  selectedCertFile = null;
+  document.getElementById('certFile').value       = '';
+  document.getElementById('filePreview').style.display = 'none';
+}
+
+function setUploadProgress(pct) {
+  document.getElementById('uploadProgress').style.display = '';
+  document.getElementById('uploadBar').style.width = pct + '%';
+  document.getElementById('uploadPct').textContent = pct + '%';
+}
+
+async function submitAddCert() {
+  const btn = document.getElementById('certSubmitBtn');
+  btn.disabled=true; btn.textContent='Saving...';
+
+  const payload = {
+    employeeId: document.getElementById('certEmployee').value,
+    certName:   document.getElementById('certName').value.trim(),
+    certNumber: document.getElementById('certNumber').value.trim(),
+    issueDate:  document.getElementById('certIssueDate').value,
+    expireDate: document.getElementById('certExpireDate').value,
+    fileUrl:    document.getElementById('certDriveUrl').value.trim()
+  };
+
+  // If file selected, upload first
+  if (selectedCertFile && !payload.fileUrl) {
+    try {
+      setUploadProgress(20);
+      const b64  = await fileToBase64(selectedCertFile);
+      setUploadProgress(60);
+      await new Promise((res,rej) => {
+        google.script.run
+          .withSuccessHandler(r => { setUploadProgress(100); if(r.error){rej(new Error(r.error));}else{payload.fileUrl=r.url;res();} })
+          .withFailureHandler(e => rej(e))
+          .uploadCertificateFile(b64, selectedCertFile.name, selectedCertFile.type);
+      });
+    } catch(e) {
+      btn.disabled=false; btn.textContent='Add Certification';
+      showToast('Upload failed: ' + e.message, 'error'); return;
+    }
+  }
+
+  google.script.run
+    .withSuccessHandler(res => {
+      btn.disabled=false; btn.textContent='Add Certification';
+      if(res.error){showToast(res.error,'error');return;}
+      showToast(`Certification ${res.id} added successfully!`,'success');
+      closeModal('addCertModal');
+      APP.certifications=[]; APP.dashboardStats=null;
+      if(APP.currentPage==='certifications') loadCertifications();
+      if(APP.currentPage==='dashboard')      loadDashboard();
+    })
+    .withFailureHandler(err => { btn.disabled=false; btn.textContent='Add Certification'; showToast(err.message,'error'); })
+    .addCertification(payload);
+}
+</script>

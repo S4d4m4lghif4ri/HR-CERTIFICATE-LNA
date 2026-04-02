@@ -1,0 +1,138 @@
+<div id="page-certifications" class="page-content hidden">
+  <div class="breadcrumb"><span>HR System</span><span class="breadcrumb-sep">›</span><span class="breadcrumb-current">Certifications</span></div>
+
+  <div class="section-header">
+    <div>
+      <div class="section-title">Certifications</div>
+      <div class="section-subtitle" id="certCount">Loading certifications...</div>
+    </div>
+    <button class="btn btn-primary" onclick="openModal('addCertModal');initAddCertModal();">+ Add Certification</button>
+  </div>
+
+  <div class="toolbar">
+    <div class="toolbar-search">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="certSearch" placeholder="Search employee, certificate, number..." oninput="filterCertifications()"/>
+    </div>
+    <select class="filter-select" id="filterDivision"  onchange="filterCertifications()"><option value="">All Divisions</option></select>
+    <select class="filter-select" id="filterCertType"  onchange="filterCertifications()"><option value="">All Types</option></select>
+    <select class="filter-select" id="filterStatus"    onchange="filterCertifications()">
+      <option value="">All Status</option>
+      <option value="Active">Active</option>
+      <option value="Expiring Soon">Expiring Soon</option>
+      <option value="Expired">Expired</option>
+    </select>
+    <div class="toolbar-right">
+      <span id="certFilterCount" style="font-size:12px;color:var(--text-muted);"></span>
+      <button class="btn btn-ghost btn-sm" onclick="clearCertFilters()">Clear</button>
+    </div>
+  </div>
+
+  <div class="table-wrapper">
+    <table>
+      <thead><tr>
+        <th onclick="sortCertTable('employee')"   style="cursor:pointer;">Employee ↕</th>
+        <th onclick="sortCertTable('division')"   style="cursor:pointer;">Division ↕</th>
+        <th onclick="sortCertTable('certName')"   style="cursor:pointer;">Certification ↕</th>
+        <th>Cert. Number</th>
+        <th onclick="sortCertTable('issueDate')"  style="cursor:pointer;">Issue Date ↕</th>
+        <th onclick="sortCertTable('expireDate')" style="cursor:pointer;">Expire Date ↕</th>
+        <th onclick="sortCertTable('status')"     style="cursor:pointer;">Status ↕</th>
+        <th>File</th>
+      </tr></thead>
+      <tbody id="certTableBody">
+        <tr><td colspan="8" style="text-align:center;padding:48px;"><div class="spinner" style="margin:0 auto;"></div></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+let certSortState = { col:'expireDate', asc:true };
+let filteredCerts = [];
+
+function loadCertifications() {
+  if (APP.certifications.length>0) { populateCertFilters(); filterCertifications(); return; }
+  google.script.run
+    .withSuccessHandler(data => {
+      if(data.error){showToast(data.error,'error');return;}
+      APP.certifications = data; populateCertFilters(); filterCertifications();
+    })
+    .withFailureHandler(err => showToast(err.message,'error'))
+    .getCertifications();
+}
+
+function populateCertFilters() {
+  const divs  = [...new Set(APP.certifications.map(c=>c.division).filter(Boolean))].sort();
+  const types = [...new Set(APP.certifications.map(c=>c.certName).filter(Boolean))].sort();
+  const ds = document.getElementById('filterDivision'), dt = document.getElementById('filterCertType');
+  const cd = ds.value, ct = dt.value;
+  ds.innerHTML = '<option value="">All Divisions</option>' + divs.map(d=>`<option>${esc(d)}</option>`).join('');
+  dt.innerHTML = '<option value="">All Types</option>'     + types.map(t=>`<option>${esc(t)}</option>`).join('');
+  if(cd) ds.value=cd; if(ct) dt.value=ct;
+}
+
+function filterCertifications() {
+  const search   = document.getElementById('certSearch').value.toLowerCase();
+  const division = document.getElementById('filterDivision').value;
+  const certType = document.getElementById('filterCertType').value;
+  const status   = document.getElementById('filterStatus').value;
+  filteredCerts  = APP.certifications.filter(c => {
+    const ms = !search || [c.employee,c.certName,c.certNumber,c.division].some(v=>v&&v.toLowerCase().includes(search));
+    return ms && (!division||c.division===division) && (!certType||c.certName===certType) && (!status||c.status===status);
+  });
+  filteredCerts = sortTable(filteredCerts, certSortState.col, certSortState.asc);
+  renderCertTable(filteredCerts);
+  document.getElementById('certCount').textContent = `${APP.certifications.length} total · ${filteredCerts.length} shown`;
+  document.getElementById('certFilterCount').textContent = filteredCerts.length < APP.certifications.length
+    ? `${filteredCerts.length} of ${APP.certifications.length}` : '';
+}
+
+function clearCertFilters() {
+  ['certSearch','filterDivision','filterCertType','filterStatus'].forEach(id => document.getElementById(id).value='');
+  filterCertifications();
+}
+
+function sortCertTable(col) {
+  if(certSortState.col===col) certSortState.asc=!certSortState.asc; else { certSortState.col=col; certSortState.asc=true; }
+  filterCertifications();
+}
+
+function renderCertTable(data) {
+  const tbody = document.getElementById('certTableBody');
+  if(!data||!data.length) {
+    tbody.innerHTML = `<tr><td colspan="8"><div class="empty-state">
+      <div class="empty-state-icon">🔍</div>
+      <div class="empty-state-title">No certifications found</div>
+      <div class="empty-state-text">Try adjusting your filters or add a new certification.</div>
+    </div></td></tr>`; return;
+  }
+  tbody.innerHTML = data.map(c => {
+    const d = daysUntil(c.expireDate);
+    const hint = d!==null ? (d<0
+      ? `<div style="font-size:11px;color:var(--red-text);">Expired ${Math.abs(d)}d ago</div>`
+      : d<=90 ? `<div style="font-size:11px;color:var(--amber-text);">In ${d} days</div>` : '') : '';
+    const fileBtn = c.fileUrl
+      ? `<a href="${c.fileUrl}" target="_blank" class="btn-link">📎 View</a>`
+      : `<span style="color:var(--text-muted);font-size:12px;">—</span>`;
+    return `<tr>
+      <td><div style="display:flex;align-items:center;gap:9px;">
+        <div class="avatar" style="width:28px;height:28px;font-size:10px;">${initials(c.employee)}</div>
+        <div><div style="font-weight:600;font-size:13px;">${esc(c.employee)}</div>
+             <div style="font-size:11px;color:var(--text-muted);">${esc(c.employeeId)}</div></div>
+      </div></td>
+      <td><span style="background:var(--bg-elevated);border:1px solid var(--border-dark);border-radius:99px;padding:2px 9px;font-size:11.5px;font-weight:500;">${esc(c.division)}</span></td>
+      <td style="font-weight:500;">${esc(c.certName)}</td>
+      <td><span class="mono">${esc(c.certNumber)}</span></td>
+      <td style="color:var(--text-secondary);">${formatDate(c.issueDate)}</td>
+      <td><div>${formatDate(c.expireDate)}</div>${hint}</td>
+      <td>${getStatusBadge(c.status)}</td>
+      <td>${fileBtn}</td>
+    </tr>`;
+  }).join('');
+}
+
+function refreshCertifications() {
+  APP.certifications = []; APP.dashboardStats = null; loadCertifications();
+}
+</script>
